@@ -1,11 +1,11 @@
 # Twiggy Genie implementation tracker
 
-Phase 01 passed its foundation exit checks. The pushed baseline is `a409909`, retained locally on `phase/01-foundation`. Phase 02 passed locally on phase/02-accounts. The Neon and Vercel checks remain open.
+Phase 02 passed at `1aca00a` on [Production](https://twiggy-genie-iota-tawny.vercel.app/signup). Phase 03 is next in a separate session.
 
 | Phase | Deliverable | Retained branch | Status |
 |---|---|---|---|
 | 01 | [Application and data foundation](01-foundation.md) | `phase/01-foundation` | Complete at `a409909` |
-| 02 | [Identity, profile and tokens](02-accounts.md) | `phase/02-accounts` | Local checks passed at `74d69c3`, hosted checks pending |
+| 02 | [Identity, profile and tokens](02-accounts.md) | `phase/02-accounts` | Complete, tested at `1aca00a` |
 | 03 | [Catalogue, cart and consent](03-commerce.md) | `phase/03-commerce` | Pending |
 | 04 | [Authenticated remote MCP](04-mcp.md) | `phase/04-mcp` | Pending |
 | 05 | [Streaming Genie and multi-page journey](05-genie.md) | `phase/05-genie` | Pending |
@@ -22,9 +22,7 @@ Phase 01 passed its foundation exit checks. The pushed baseline is `a409909`, re
 
 ### Deployment milestones
 
-Phase 01 is accepted locally. During Phase 02, configure the Preview environment of the single Vercel project with an isolated Neon database, migrate and seed it, then deploy the accounts branch as soon as a sign-up and login round trip is ready. Use that preview for the remaining Phase 02 work. After the full preview exit checks pass, prepare the separate Production database, deploy the accepted `main` revision and verify persisted profile data on the live URL. Record the production result before starting Phase 03.
-
-From Phase 03 onward, test each phase branch on Preview and deploy the accepted revision to the same Production project. Phase 04 adds remote MCP Inspector checks to the existing deployment.
+The owner chose direct Production development on 2026-12-25. Use the single twiggy-genie Vercel project and configured Neon database. Run isolated local tests before deploying the phase revision directly to Production. Verify the shipped journeys on the live URL with dedicated test identities before accepting a phase. Keep destructive tests on disposable PostgreSQL. Phase 04 adds remote MCP Inspector checks to the existing deployment.
 
 ## Session workflow
 

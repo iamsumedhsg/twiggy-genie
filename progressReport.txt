@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phase 01 accepted at a409909. Phase 02 code at 74d69c3 on phase/02-accounts passed locally. Hosted acceptance is pending.
+Phases 01 and 02 accepted. Production runs Phase 02 code 1aca00a at https://twiggy-genie-iota-tawny.vercel.app/signup.
 
 Frontend progress
 Sign-up, login, logout, profile editing, onboarding and personal token controls are interactive. Genie chat and ordering remain disabled.
 
 Verification and blockers
-Foundation rerun, locked install, typecheck, production build, PostgreSQL checks and three account tests passed. Neon and Vercel access is missing.
+Neon migrations, seed, full catalogue verification, local suite, hosted accounts and both live persistence checks passed. No Phase 02 blocker.
 
 Next session
-Resume Phase 02 on phase/02-accounts. Configure isolated Neon Preview and Vercel, verify the hosted walkthrough, then complete the Production milestone before Phase 03.
+Start Phase 03 in a separate session from accepted main. Rerun Phase 02 checks, using disposable PostgreSQL for the full suite and dedicated smoke accounts for Production.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -54,3 +54,9 @@ Changes: Added accounts, expiring sessions, profiles, confirmed delivery coordin
 Checks: Repeated Phase 01 checks at a409909. At 74d69c3 the locked install, typecheck, production build and node scripts/test-database.mjs --accounts with Edge passed. Fixed a local signup origin mismatch. Both viewport journeys and the eval test passed, including isolation, session expiry and revoked lookup.
 Blockers: No connected Neon or Vercel access. Preview and Production remain unverified.
 Next: Resume the Phase 02 hosted checks. Keep main and phase/01-foundation at a409909 pending acceptance.
+
+2026-12-25 | Phase 02 Production handoff
+Changes: Linked the existing Vercel project. Migrated and seeded Neon. Owner chose direct Production deployment. Removed temporary Preview variables, automation access and deployment. Added reproducible Production smoke tests and delayed form interaction until hydration.
+Checks: Hosted account and eval suite passed. Corrected a protected team alias and an early form submission issue. Typecheck, build, disposable database and local browser tests passed. Redeployed 1aca00a. Live Edge sign-up, edit, logout and fresh-session read passed at 390 and 1440 px, including the ₹575 budget and sesame warning.
+Blockers: None. Synthetic test users remain in Neon. The local .env.local points to Production.
+Next: Phase 03 catalogue, cart and consent in a new session. Keep Phase 02 retained at handoff.
