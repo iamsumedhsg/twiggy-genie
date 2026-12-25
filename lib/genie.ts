@@ -212,23 +212,65 @@ export async function respond(
       !/[?]|\b(not|no|mat|don't)\b/i.test(message);
     const openSpicy = /\b(?:something|anything) spicy\b/i.test(message);
     const milder = /\b(?:swap|replace)\b.*\b(?:less spicy|milder)\b/i.test(message);
+    if (/^(?:suggest |find |get me )?(?:something|anything)(?: nice| good| tasty)?[.!? ]*$/i.test(message))
+      return "What dish or cuisine would you like?" + save;
+    // Generic meals describe a search, not a literal dish called "dinner".
+    // Strip only qualifiers that were independently applied as binding rules.
+    let request = message.toLowerCase();
+    if (limits.spend) request = request.replace(/\b(?:under|below|up to) ₹?\d+\b/g, "");
+    if (limits.diet) request = request.replace(/\b(?:vegetarian|jain|eggetarian)\b/g, "");
+    if (limits.allergens?.length)
+      request = request.replace(/\b(?:(?:i am allergic to|without|no|avoid) \w+|\w+[ -]free)\b/g, "");
+    request = request.replace(/[,!.]/g, " ").replace(/\s+/g, " ").trim();
+    const meal =
+      /^(?:(?:get me|suggest|find|show me) )?(?:a |an |some )?(?:light )?(?:(chinese|south indian|north indian|seafood|healthy|street food|desserts?) ?)?(breakfast|lunch|dinner|food|meal|dish)?$/.exec(
+        request,
+      );
+    const broad = meal && (meal[1] || meal[2]);
+    const recommendation =
+      /^(?:order|suggest something|find something) from ([\p{L} &'-]{1,85} \d{1,3})[ ,]+(?:whatever they recommend|their recommendation|something popular)[.! ]*$/iu.exec(
+        message,
+      );
+    // An empty cart cannot be previewed. Resolve quantified dish requests
+    // through discovery first, without silently choosing a substitute.
+    const bulk =
+      !cart.items.length &&
+      a.action === "preview" &&
+      /^order \d+ ([\p{L} '-]{2,70}?)s(?: for (?:the )?(?:office|team|party))?[.! ]*$/iu.exec(message);
+    if (broad || recommendation || bulk) {
+      a.action = "suggest";
+      a.restaurantName = recommendation?.[1] ?? null;
+    }
     const dessertPlaces = /\bdesserts? (places|restaurants|shops)\b/i.test(message);
     // A category alone doesn't name a venue or request extra search filters.
     // Profile and persistent cart constraints are still applied by MCP.
     const categoryOnly =
-      /^(?:please )?(?:(?:show|find|list)(?: me)? )?desserts? (places|restaurants|shops)[.!? ]*$/i.test(message);
+      /^(?:please )?(?:(?:show|find|list)(?: me)? )?desserts? (places|restaurants|shops)[.!? ]*$/i.test(
+        message,
+      );
     // A complete quantity, portion and venue supplies the search terms. A model
     // may shorten the venue or read its number as a price. Only accept an exact
     // catalogue match below. MCP still applies the profile and persisted rules.
-    const named = a.action === "add" &&
-      /^(?:please )?(?:add|order|\p{L}{1,32} ke liye) ([1-9]\d{0,2}) ([\p{L} &'-]{1,70} \([\p{L} ]{1,24}\)) from ([\p{L} &'-]{1,85} \d{1,3})[.!]?$/iu.exec(message);
+    const named =
+      a.action === "add" &&
+      /^(?:please )?(?:add|order|\p{L}{1,32} ke liye) ([1-9]\d{0,2}) ([\p{L} &'-]{1,70} \([\p{L} ]{1,24}\)) from ([\p{L} &'-]{1,85} \d{1,3})[.!]?$/iu.exec(
+        message,
+      );
     if (named) {
       a.quantity = Number(named[1]);
       a.restaurantName = named[3];
     }
-    const proposed = named
-      ? filters.parse({ text: named[2] })
-      : categoryOnly ? {} : filters.parse(compact(a.filters));
+    const proposed = filters.parse(
+      broad || recommendation
+        ? { cuisine: meal?.[1] }
+        : bulk
+          ? { text: bulk[1] }
+          : named
+            ? { text: named[2] }
+            : categoryOnly
+              ? {}
+              : compact(a.filters),
+    );
     if (dessertPlaces) {
       proposed.cuisine = "Dessert";
       delete proposed.text;

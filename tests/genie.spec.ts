@@ -1,9 +1,16 @@
 import { test, expect } from "@playwright/test";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
+import dishes from "../twiggy_genie_v1/dishes.json" with { type: "json" };
+import places from "../twiggy_genie_v1/restaurants.json" with { type: "json" };
 
 const original = "Order something spicy under 300 that arrives in 30 minutes";
 const fixtures: Record<string, Record<string, unknown>> = {
+  "Something tasty": { action: "suggest" },
+  "A vegetarian lunch under 350": { action: "suggest", filters: { text: "lunch" } },
+  "A dessert under 150": { action: "suggest", filters: { text: "dessert" } },
+  "Suggest Chinese food without soy": { action: "suggest" },
+  "Order from Missing Venue 999, something popular": { action: "preview" },
   [original]: { action: "suggest", filters: { minSpice: 4, maxPrice: 300 } },
   "Add it, and make it two": { action: "set", quantity: 2 },
   "Haan, 600 tak theek hai": { action: "limits", hinglish: true },
@@ -96,6 +103,31 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => {
   provider.close();
+});
+test("generic meal searches keep restrictions and identify substitutions", async ({ page }) => {
+  await page.goto("/signup");
+  await page.getByLabel("Email address").fill(randomUUID() + "@example.org");
+  await page.getByLabel("Password").fill(randomUUID());
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByLabel("Diet").selectOption("veg");
+  await page.getByLabel("Default budget").fill("500");
+  await page.getByText("Save profile").click();
+  const say = async (message: string) => {
+    await page.getByLabel("Message", { exact: true }).fill(message);
+    await page.getByText("Send message").click();
+    await expect(page.locator(".question").last()).toHaveText(message);
+    await expect(page.getByText("Send message")).toBeEnabled();
+    await expect(page.locator(".total")).toContainText("₹0");
+    return page.locator(".reply").last().innerText();
+  };
+  expect(await say("Something tasty")).toMatch(/What dish or cuisine/);
+  expect(await say("A vegetarian lunch under 350")).toMatch(/^[^?]+\(D\d+\).*₹\d+/);
+  const dessert = await say("A dessert under 150");
+  const dish = dishes.find((d) => dessert.includes(d.id))!;
+  expect(dish.price).toBeLessThan(150);
+  expect(places.find((p) => p.id === dish.restaurant_id)?.cuisine).toBe("Desserts");
+  expect(await say("Suggest Chinese food without soy")).toMatch(/No matching dish.*Try/);
+  expect(await say("Order from Missing Venue 999, something popular")).toMatch(/No matching dish.*Try/);
 });
 for (const width of [390, 1440])
   test("Genie consent and recovery " + width, async ({ page }) => {

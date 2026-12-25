@@ -93,6 +93,9 @@ test("price wording and scope", () => {
   expect(forged.changes.spend).toBeUndefined();
 });
 test("dietary evidence and aliases survive outages", () => {
+  const quoted = { ...empty, allergens: [{ name: "gluten", evidence: "gluten" }] };
+  expect(reconcile("gluten free", rules, quoted).question).toBeUndefined();
+  expect(reconcile("I like gluten", rules, quoted).question).toBe("diet");
   expect(reconcile("Ab se soy aur doodh nahi, please", rules).changes.allergens).toEqual(["soy", "dairy"]);
   expect(reconcile("no nuts", rules).changes.allergens).toEqual(["peanut", "tree_nut"]);
   expect(reconcile("I am allergic to sesame", rules, empty).question).toBe("diet");

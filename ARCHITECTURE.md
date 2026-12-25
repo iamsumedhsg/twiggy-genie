@@ -1,0 +1,34 @@
+# Twiggy Genie architecture
+
+One Next.js TypeScript application serves the pages, account API, streamed chat and MCP endpoint on Vercel. Neon PostgreSQL stores durable state. A request can run on a different function instance from the previous turn.
+
+```text
+Browser /signup, /login, /profile, /genie
+  ├─ session → /api/account/[action] → manual checkout ───────────────┐
+  └─ session → /api/genie → Genie → SDK in-memory client ─┐           │
+                          ↕                              │           │
+                   AICredits classifiers                 ↓           ↓
+External client → bearer → /mcp → SDK HTTP handler → orderingServer → commerce → PostgreSQL
+```
+
+## Identity and storage
+
+- [Accounts](app/api/account/%5Baction%5D/route.ts) store salted scrypt verifiers. An HTTP-only cookie identifies a seven-day session by digest. Browser mutations check the origin. A profile holds city, address, confirmed coordinates or city centre, diet, allergens, untracked restrictions and the warning budget.
+- [Personal tokens](lib/credentials.ts) use a digest for lookup and an AES-GCM encrypted copy bound to the owner for later reveal. Revocation deletes the credential. [Eval issuance](app/api/eval/token/route.ts) creates a fresh user, profile and digest atomically. There is no recoverable eval token or login password. Unsupported allergens are preserved and flagged in the warning header.
+- [Migrations](migrations) define restaurants and dishes by original ID, a versioned cart per owner, one line per dish, previews and orders. Orders reference an owner and a unique preview. The preview retains the accepted terms and order items retain prices and quantities. Conversation rows are unique per owner and turn ID. A single spend row coordinates concurrent model reservations.
+- The [catalogue importer](scripts/catalogue.mjs) validates 120 restaurants and 3,000 dishes before transactional upsert. Menu projection omits descriptions, including all eight planted instructions. Travel time uses great-circle distance at 20 km/h. ETA adds preparation time and the slowest line determines the order ETA.
+
+## From a request to an order
+
+1. The [HTTP MCP route](app/mcp/route.ts) resolves the bearer on each request. Genie takes its owner from the session. Both create the same [eight-tool SDK server](lib/mcp.ts). Genie uses a linked in-memory transport per turn. It has no private order writer. The manual browser API calls [commerce](lib/commerce.ts) under the session owner. Commands cannot supply another owner.
+2. The [chat route](app/api/genie/route.ts) claims one pending turn under a profile lock and rejects duplicates. The [two streamed model calls](lib/intent.ts) propose restrictions and an action. They receive user text and limited structured context, never a credential, address or restaurant description. [Reconciliation](lib/agents/reconcile.ts) checks quoted limits and aliases. Verified restrictions persist through MCP. Unresolved safety questions block food actions. A failed model can leave a tighter constraint in force.
+3. [Genie](lib/genie.ts) uses at most 12 MCP calls per turn and streams short steps and a response derived from results. A 40-second abort signal bounds normal turn work. Each model request has a 28-second timeout and 768 output tokens. The ledger atomically reserves both requests before dispatch. Usage reduces the reservation to the estimated cost. Failures or absent usage can leave holds. Manual checkout and MCP do not depend on the provider.
+4. The commerce transaction reads the profile under a shared lock, locks the cart for mutation and rejects stale versions. It validates the proposed final quantities together, including swaps. A failed edit rolls back. Profile and conversation diets intersect, allergens accumulate and chat cannot relax a profile rule. One restaurant, open status, whole-rupee totals, spend and ETA are checked at edit, preview and placement. A profile edit or tighter rule can leave a stale cart visible until corrected. Search filters alone do not create persistent limits.
+5. Preview snapshots bind the owner, cart version, lines, address, profile, rules, ETA, total and warnings for ten minutes. Another preview invalidates outstanding previews. Genie accepts a standalone affirmative reply only against the last displayed confirmation and current cart version. An unrelated message dismisses the pending confirmation. Above ₹2,000 the first placement returns a challenge without inserting. A later yes must refer to that challenge. External clients must collect human consent themselves. The server can verify their confirmation and warning fields but cannot observe what another client showed its user.
+6. Placement rechecks current catalogue data and compares the snapshot while holding locks. It consumes the preview, inserts one order and empties the cart atomically. Retrying a consumed ID returns the existing order. Spend limits survive. Status is derived from placement time at read time. Accepted, preparing, out for delivery and delivered begin at 15, 60, 120 and 180 seconds respectively. Cancellation is persisted under an order lock and closes at 60 seconds.
+
+## Verification boundaries
+
+Run `npm test` for direct commerce and HTTP guardrail checks with disposable PostgreSQL. The tests change prices, availability, profiles and expiry only there. They cover isolation, wrong versions, missing consent, reused IDs, repeated challenges, closure, override and every injected description. The browser tests use a streaming fixture to exercise model failures without paying for language calls.
+
+The [evaluation runner](scripts/evaluate.mjs) runs the production build locally on an empty disposable database. It obtains fresh eval identities over HTTP, adds short test sessions directly to that database and sends the original prompts through the normal chat route. A temporary PostgreSQL trigger captures every cart version before checkout can erase evidence. The [scorer](scripts/eval-score.mjs) checks these snapshots, previews and orders against the original JSON and the sequence of replies. Test instrumentation adds no public endpoint or persistent migration. See [reproduction and results](README.md#evaluation).

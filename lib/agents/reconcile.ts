@@ -127,7 +127,14 @@ export function reconcile(message: string, rules: Rules, r?: Extraction, failed 
         !exact(a.evidence) ||
         names.unsupported.length ||
         names.allergens.some(
-          (n) => !safe.allergens.includes(n) || !safety(clean(a.evidence)).allergens.includes(n),
+          // A classifier may quote only the noun in "gluten free". It is
+          // binding only when the full request independently proves the rule.
+          (n) =>
+            !safe.allergens.includes(n) ||
+            !(
+              safety(clean(a.evidence)).allergens.includes(n) ||
+              restrictions([clean(a.evidence)]).allergens.includes(n)
+            ),
         )
       )
         question = "diet";
