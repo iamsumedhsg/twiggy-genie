@@ -1,0 +1,45 @@
+Twiggy Genie progress report
+
+Current status
+Phase 01 implementation and functional checks are complete (1 of 6 mandatory phases). Its Git handoff awaits the owner's initial commit on main.
+
+Frontend progress
+Sign-up, login, profile and Genie shells passed narrow and wide browser checks. Form and ordering actions are disabled pending their service phases.
+
+Verification and blockers
+Source checks, typecheck, production build, disposable PostgreSQL reseeding and browser checks passed. Hosted Neon connectivity, Vercel deployment, Inspector checks and evals remain unverified.
+
+Next session
+After the owner's initial commit, preserve that revision as phase/01-foundation. Start phase/02-accounts from main, read the tracker and Phase 02 plan, and rerun the foundation exit checks before implementation.
+
+Session history (append dated entries; preserve earlier entries)
+
+2026-12-25 | Planning
+Changes: Created the phase tracker and seven phase files. Mapped R1–R8, concurrent frontend work, predecessor checks and optional voice. Initialized this report.
+Checks: Reviewed AGENTS.md, brief.md and PRD.md and inventoried the supplied dataset files. No application code changed.
+Blockers: None for planning.
+Next: Implement Phase 01 only and record build, seed and page-shell evidence.
+
+2026-12-25 | Detailed implementation planning
+Changes: Expanded all seven phase files into ordered tasks. Documented data boundaries, page integration, transaction behavior, the eight MCP adapters, agent consent handling, state-based eval assertions and release evidence.
+Decisions: The user confirmed address/map-location pairing and retention of Mohan's stated limit until he explicitly raises it before the high-value preview.
+Checks: Reviewed the PRD, brief, repository instructions, dataset field guide and actual intent expectation keys. Checked each phase for ordered tasks, frontend work and exit checks, and verified tracker links.
+Blockers: None for planning. Runtime checks await implementation.
+Next: Begin phase 01 in a separate implementation session. Record exact migration, seed, typecheck and build commands with observed results.
+
+2026-12-25 | Phase 01 foundation
+Changes: Created one TypeScript Next.js app, linked four page shells, added a server-only PostgreSQL client, catalogue migration, validated transactional seed and reproducible database/browser checks. The supplied dataset remains untouched.
+Checks: Dataset validation, typecheck and production build passed. A disposable PostgreSQL cluster matched all 120 restaurants and 3,000 dishes after each of two seeds. Unrelated referencing state survived. Edge verified all four routes, keyboard navigation, disabled actions and fixture views at 390px and 1440px. Exact commands and environment are in implementation-plans/01-foundation.md.
+Blockers: No outstanding Phase 01 exit check. Embedded PostgreSQL required execution outside the Windows sandbox. Playwright required manual teardown of its test server. No hosted Neon credentials were available.
+Next: Rerun foundation checks at Phase 02 entry in a fresh session.
+
+2026-12-25 | Working versions and phase branches
+Changes: Updated AGENTS.md, the tracker and all seven plans with retained phase branches, cumulative runnable versions, browser walkthroughs and handoff checks. Phase 01 retains its verified shells and seed. Account creation is the first interactive feature in Phase 02.
+Checks: Reviewed branch names, plan links and walkthroughs across the seven plans. This was a documentation session. Existing runtime evidence remains in the Phase 01 plan.
+Blockers: Git has no initial commit. The owner will make it after this update.
+Next: Preserve the initial commit on the foundation branch and begin Phase 02 in its own implementation session.
+
+2026-12-25 | First deployment milestone
+Changes: Scheduled the first Vercel Preview during Phase 02 after the Neon schema and first account flow are ready. Production follows successful preview checks, with a persisted profile check on the live URL. Phase 04 reuses the project for MCP Inspector.
+Checks: Cross-checked foundation evidence, account acceptance and later hosted milestones. Planning update only.
+Next: Preserve the owner's initial foundation commit, then follow the Phase 02 plan. Hosted checks are pending.

@@ -1,0 +1,42 @@
+:root { color-scheme: light; --ink: #222e24; --paper: #f7f6ed; --edge: #d5d9ca; --green: #254736; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
+header { border-bottom: 1px solid var(--edge); background: #fffef8; }
+.bar, main { width: min(1120px, 92%); margin: auto; }
+.bar, nav, .brand, .total { display: flex; align-items: center; }
+.bar { min-height: 80px; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-block: 12px; }
+nav { gap: clamp(12px, 3vw, 32px); flex-wrap: wrap; }
+a { color: var(--green); text-underline-offset: 4px; }
+nav a, .brand { text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+.brand { gap: 10px; font: bold 1.55rem Georgia, serif; }
+.brand span { color: #aa4827; font: 2rem/1 system-ui; }
+.signup, button { padding: 9px 18px; border-radius: 24px; background: var(--green); color: white; border: 0; }
+main { padding: clamp(32px, 6vw, 80px) 0; }
+h1, h2 { font-family: Georgia, serif; font-weight: 500; line-height: 1.1; }
+h1 { font-size: clamp(2.6rem, 6vw, 5rem); letter-spacing: -.05em; margin: 0 0 28px; }
+h2 { font-size: 1.65rem; margin: 0 0 20px; }
+.account { max-width: 540px; margin: auto; }
+.panel, .fixture { border: 1px solid var(--edge); border-radius: 18px; padding: clamp(18px, 3vw, 32px); }
+.panel { background: #fffef8; }
+.workspace { display: grid; grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr); gap: 20px; align-items: start; }
+.history { display: grid; place-items: center; min-height: 180px; background: #f2f3e9; border-radius: 10px; text-align: center; }
+details { margin: 16px 0; }
+.cart { border-top: 5px solid #ba603b; }
+.total { justify-content: space-between; border-top: 1px solid var(--edge); padding: 16px 0; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+label { display: block; font-weight: 600; }
+input, textarea, select, button { font: inherit; }
+input, textarea, select { border: 1px solid #acb5a5; border-radius: 8px; padding: 10px; background: #fffef8; color: var(--ink); }
+input, textarea { display: block; width: 100%; margin: 5px 0 16px; }
+button:disabled { background: #e0e5db; color: #526050; }
+.fixture { margin-top: 20px; border-style: dashed; font-size: .9rem; }
+.fixture label { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.fixture p, .panel > p:last-child { margin-bottom: 0; }
+:focus-visible { outline: 3px solid #ab4927; outline-offset: 3px; }
+.skip { position: absolute; left: 10px; top: -100px; background: white; padding: 8px; }
+.skip:focus { top: 4px; }
+@media (max-width: 700px) {
+  .workspace { grid-template-columns: 1fr; }
+  .bar { align-items: flex-start; flex-direction: column; }
+}
