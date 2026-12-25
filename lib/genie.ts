@@ -217,7 +217,18 @@ export async function respond(
     // Profile and persistent cart constraints are still applied by MCP.
     const categoryOnly =
       /^(?:please )?(?:(?:show|find|list)(?: me)? )?desserts? (places|restaurants|shops)[.!? ]*$/i.test(message);
-    const proposed = categoryOnly ? {} : filters.parse(compact(a.filters));
+    // A complete quantity, portion and venue supplies the search terms. A model
+    // may shorten the venue or read its number as a price. Only accept an exact
+    // catalogue match below. MCP still applies the profile and persisted rules.
+    const named = a.action === "add" &&
+      /^(?:please )?(?:add|order|\p{L}{1,32} ke liye) ([1-9]\d{0,2}) ([\p{L} &'-]{1,70} \([\p{L} ]{1,24}\)) from ([\p{L} &'-]{1,85} \d{1,3})[.!]?$/iu.exec(message);
+    if (named) {
+      a.quantity = Number(named[1]);
+      a.restaurantName = named[3];
+    }
+    const proposed = named
+      ? filters.parse({ text: named[2] })
+      : categoryOnly ? {} : filters.parse(compact(a.filters));
     if (dessertPlaces) {
       proposed.cuisine = "Dessert";
       delete proposed.text;
@@ -389,6 +400,7 @@ export async function respond(
           .sort((x, y) => y.rating - x.rating || x.eta - y.eta);
       const candidates = (await search(f)).filter(
         (d) =>
+          (!named || d.name.toLowerCase() === named[2].toLowerCase()) &&
           (!plan.restaurantName || d.restaurant.toLowerCase() === plan.restaurantName.toLowerCase()) &&
           (action !== "swap" || d.id !== from.id),
       );

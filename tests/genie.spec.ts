@@ -27,6 +27,12 @@ const fixtures: Record<string, Record<string, unknown>> = {
     filters: { text: "Masala Dosa (Large)" },
     requestPreview: true,
   },
+  "Office ke liye 8 Masala Dosa (Large) from Sweet Corner 85": {
+    action: "add",
+    quantity: 8,
+    restaurantName: "Sweet Corner",
+    filters: { text: "Masala Dosa", minSpice: 4, maxPrice: 85 },
+  },
   "Raise my spending limit to 2200": { action: "limits" },
   "No soy": { action: "limits" },
   "Show snacks under ₹150 each": { action: "suggest" },
@@ -176,8 +182,12 @@ for (const width of [390, 1440])
     await send("Where is my food?", "Order ");
     await send("Show me dessert places", "Green Cafe 103");
     await expect(page.locator(".reply").last()).toContainText("Dosa Junction 7");
-    await send("Order 8 Masala Dosa (Large) from Sweet Corner 85", "₹2176 exceeds");
+    await send("Office ke liye 8 Masala Dosa (Large) from Sweet Corner 85", "₹2176");
+    expect(await view()).toMatchObject({ items: [], cart: { rules: { spend: 600, minutes: 30 } } });
+    if (width === 390) await send("Order 8 Masala Dosa (Large) from Sweet Corner 85", "₹2176 exceeds");
     await send("Raise my spending limit to 2200", "₹2176");
+    expect((await view()).items).toMatchObject([{ id: "D2118", quantity: 8 }]);
+    if (width === 1440) await send("Preview my cart", "₹2176");
     await send("yes", "second time");
     await send("No, rehne do", "dismissed");
     await send("provider down", "interrupted");
