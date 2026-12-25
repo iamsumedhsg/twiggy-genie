@@ -7,6 +7,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test": "npm run build && node scripts/test-database.mjs --accounts",
+    "test:production": "playwright test",
     "typecheck": "next typegen && tsc --noEmit",
     "db:migrate": "node scripts/catalogue.mjs migrate",
     "db:seed": "node scripts/catalogue.mjs seed",
@@ -14,6 +16,7 @@
     "db:check": "node scripts/catalogue.mjs verify"
   },
   "dependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "@next/env": "^16.5.3",
     "next": "^16.5.3",
@@ -24,7 +27,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.6.0",
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",

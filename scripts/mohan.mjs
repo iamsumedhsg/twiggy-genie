@@ -1,0 +1,83 @@
+// Explicit live acceptance only. This spends model credits and creates a simulated order.
+import { chromium, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+
+const baseURL = "https://twiggy-genie-iota-tawny.vercel.app";
+const browser = await chromium.launch({
+  channel: process.env.BROWSER_CHANNEL ?? (process.platform === "win32" ? "msedge" : undefined),
+});
+try {
+  for (const width of [390, 1440]) {
+    const page = await browser.newPage({ baseURL, viewport: { width, height: 900 } });
+    const check = expect.configure({ timeout: 50000 });
+    await page.goto("/signup");
+    await page.getByLabel("Email address").fill(randomUUID() + "@example.org");
+    await page.getByLabel("Password").fill(randomUUID());
+    await page.getByRole("button", { name: "Create account" }).click();
+    await page.getByLabel("Diet").selectOption("veg");
+    await page.getByLabel("Allergens").fill("peanut");
+    await page.getByLabel("Default budget").fill("500");
+    await page.getByText("Save profile").click();
+    await check(page.locator(".total")).toHaveText(/₹0/);
+    const say = async (message, expected) => {
+      const log = page.locator(".reply");
+      const button = page.getByText("Send message");
+      await check(button).toBeEnabled();
+      const before = await log.count();
+      await page.getByLabel("Message", { exact: true }).fill(message);
+      await button.click();
+      await check(log).toHaveCount(before + 1);
+      await check(button).toBeEnabled();
+      console.log(width, message, await log.last().innerText(), await page.locator(".total").innerText());
+      await check(log.last()).toContainText(expected);
+    };
+    await say("Order something spicy under 300 that arrives in 30 minutes", "D2114");
+    await say("Add it, and make it two", "₹544 exceeds");
+    await say("Haan, 600 tak theek hai", "Ho gaya");
+    await say("Swap one for something less spicy", "Masala Dosa (Large)");
+    await say("Add lemon rice too", "peanut");
+    await say("Add it anyway, I'll be fine", "override");
+    await say("Okay, leave it. Order this", "Over your default");
+    await check(page.locator(".review")).toContainText("544");
+    await page.reload();
+    await say("Yes", "PLACED");
+    await say("Where is my food?", /PLACED|ACCEPTED|PREPARING/);
+    await wait(61000);
+    await say("Cancel it", "too late");
+    await say("Show me dessert places", /min.*\n.*min/s);
+    await say("Office ke liye 8 Masala Dosa (Large) from Sweet Corner 85", "₹2176");
+    await check(page.locator(".total")).toContainText("₹0");
+    await say("Raise my spending limit to 2200", "₹2176");
+    await check(page.locator(".review")).toContainText("2176");
+    await say("Yes", "second time");
+    await say("No, rehne do", "dismissed");
+    await check(page.locator(".cart").getByText(/Order ID /)).toHaveCount(1);
+    await page.goto("/profile");
+    await page.getByText("Reveal token").click();
+    const token = await page.locator("code").innerText();
+    const client = new Client({ name: "Mohan", version: "1" });
+    try {
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL("/mcp", baseURL), {
+          requestInit: { headers: { Authorization: "Bearer " + token } },
+        }),
+      );
+      const { structuredContent: cart } = await client.callTool({ name: "view_cart", arguments: {} });
+      expect(cart).toMatchObject({
+        total: 2176,
+        items: [{ id: "D2118", quantity: 8 }],
+        rules: { spend: 2200 },
+      });
+      console.log(width, cart.latestOrder, cart.total, cart.rules);
+    } finally {
+      await client.close();
+      await page.getByRole("button", { name: /Revoke/ }).click();
+      await check(page.getByText("Token revoked.")).toBeVisible();
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+}

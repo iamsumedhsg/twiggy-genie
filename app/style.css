@@ -59,4 +59,13 @@ button:enabled { cursor: pointer; }
 .review input { width: auto; display: inline; }
 .feedback { position: sticky; top: 6px; z-index: 1; font-weight: 600; }
 #cart { scroll-margin-top: 100px; }
+.thread { max-height: 46vh; min-height: 10rem; overflow: auto; padding-right: 6px; }
+.question { margin-left: 14%; padding: 10px 16px; background: #e6efdf; border-radius: 16px 16px 3px 16px; }
+.reply { white-space: pre-wrap; margin-bottom: 18px; }
+.thread details { font-size: .9rem; color: var(--green); }
+.thread small { display: block; }
+.dialogue form { border-top: 1px solid var(--edge); padding-top: 14px; }
+.dialogue a { text-decoration: underline; }
+@media(min-width:761px) { .kitchen .cart { grid-column:2; grid-row:1 / span 2; } }
+@media(max-width:760px) { .finder { order: 3; } }
 @media(max-width: 760px) { .kitchen { grid-template-columns: minmax(0,1fr); } }

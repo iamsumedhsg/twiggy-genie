@@ -37,7 +37,7 @@ try {
   console.log("Both seeds match all source rows. Referencing state survived.");
   if (process.argv.includes("--accounts")) {
     execFileSync(process.execPath, ["node_modules/@playwright/test/cli.js", "test"], {
-      env: { ...process.env, DATABASE_URL: url, TOKEN_KEY: randomBytes(32).toString("hex") },
+      env: { ...process.env, TWIGGY_LIVE_SMOKE: "0", DATABASE_URL: url, TOKEN_KEY: randomBytes(32).toString("hex") },
       stdio: "inherit",
     });
   }

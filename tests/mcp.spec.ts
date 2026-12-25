@@ -28,8 +28,7 @@ for (const width of [390, 1440])
       const call = async (name: string, args = {}) =>
         (await client.callTool({ name, arguments: args })).structuredContent!;
       await call("add_to_cart", { id: "D2114", quantity: 2 });
-      await page.getByRole("button", { name: "Refresh" }).click();
-      await expect(page.getByLabel("Quantity")).toHaveValue("2");
+      await expect(page.getByLabel("Quantity")).toHaveValue("2",{timeout:15000});
       await expect(page.locator(".total")).toContainText("544");
       const { confirmation } = (await call("preview_order")) as { confirmation: string };
       await page.reload();
@@ -113,6 +112,8 @@ for (const date of ["2025-11-25", "2026-07-28"]) {
       await add(1, "time");
       expect((await restrict({ minutes: 30, spend: 300 })).menu[0].items[0].id).toBe(id);
       await add(1);
+      await call("add_to_cart",{id:"D2103",replace:id},"allergen");
+      expect((await call("view_cart")).items[0]).toMatchObject({id,quantity:1});
       await call("add_to_cart", { id }, "spend");
       await call("add_to_cart", { id: "D0001" }, "restaurant");
       await add(0);

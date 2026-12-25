@@ -48,10 +48,8 @@ export async function purchase(page: Page) {
   await other.getByText("Update", { exact: true }).click();
   await expect(other.locator(".total")).toContainText("₹544");
   await other.close();
-  await accept();
-  await expect(page.locator(".feedback")).toContainText("Cart changed");
-  await button("Refresh").click();
-  await expect(page.locator(".review")).toHaveCount(0);
+  await expect(page.locator(".review")).toHaveCount(0,{timeout:15000});
+  await expect(page.locator(".total")).toContainText("544");
   await preview();
   await accept();
   await expect(page.getByText("Your cart is empty.")).toBeVisible();

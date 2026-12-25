@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
+import Chat from "./chat";
 import type { Command, View, Result } from "../../lib/commerce";
 import type { Filters } from "../../lib/menu";
 import { centres } from "../../lib/profile";
@@ -12,26 +13,66 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
   const { send, pending, message, setMessage } = useRequest();
   const { cart, items, orders, pending: preview } = view;
   const { version, rules } = cart;
+  const latest = useRef(0);
+  const [editing, setEditing] = useState(false);
+  const refresh = useCallback(async () => {
+    const sequence = ++latest.current;
+    try {
+      const response = await fetch("/api/account/commerce", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "view" }),
+      });
+      if (response.status === 401) {
+        window.location.replace("/login");
+        return;
+      }
+      if (!response.ok) throw Error();
+      const fresh: View = await response.json();
+      if (sequence === latest.current)
+        setView((old) => (fresh.cart.version >= old.cart.version ? fresh : old));
+    } catch {
+      if (sequence === latest.current) setMessage("Cart sync interrupted. Refresh to retry.");
+    }
+  }, [setMessage]);
+  useEffect(() => {
+    const sync = () => {
+      if (!document.hidden) void refresh();
+    };
+    const timer = setInterval(sync, 3000);
+    window.addEventListener("online", sync);
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", sync);
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [refresh]);
   async function run(input: Command) {
-    const result: Result | undefined = await send("commerce", input);
-    if (!result) return;
-    if (result.menu) return setMenu(result.menu);
-    const fresh = await send("commerce", { action: "view" });
-    if (!fresh) return;
-    setView(fresh);
-    setMessage(
-      result.declined
-        ? "Declined. Your cart is saved."
-        : result.challenge
-          ? "Over ₹2,000. Confirm a second time to place this order."
-          : result.order
-            ? "Order " + result.order.status
-            : input.action === "preview"
-              ? "Review your order below."
-              : input.action === "view"
-                ? "Cart refreshed."
-                : "Cart updated.",
-    );
+    setEditing(true);
+    try {
+      const result: Result | undefined = await send("commerce", input);
+      if (!result) return;
+      if (result.menu) return setMenu(result.menu);
+      await refresh();
+      setMessage(
+        result.declined
+          ? "Declined. Your cart is saved."
+          : result.challenge
+            ? "Over ₹2,000. Confirm a second time to place this order."
+            : result.order
+              ? "Order " + result.order.status
+              : input.action === "preview"
+                ? "Review your order below."
+                : input.action === "view"
+                  ? "Cart refreshed."
+                  : "Cart updated.",
+      );
+    } finally {
+      setEditing(false);
+    }
   }
   const edit = (id: string, quantity: number) =>
     run({ action: "edit", version, changes: [{ id, quantity }] });
@@ -40,8 +81,9 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
       <div className="feedback" role="status">
         {message}
       </div>
-      <fieldset disabled={pending} className="workspace kitchen">
-        <section className="panel">
+      <fieldset disabled={pending || editing} className="workspace kitchen">
+        <Chat refresh={refresh} />
+        <section className="panel finder">
           <h2>Find a dish</h2>
           <form
             onSubmit={(event) => {
