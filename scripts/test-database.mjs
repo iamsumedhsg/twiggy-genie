@@ -9,8 +9,9 @@ import postgres from "postgres";
 
 const password = randomUUID();
 const port = 55432;
+const databaseDir = await mkdtemp(join(tmpdir(), "twiggy-foundation-"));
 const cluster = new EmbeddedPostgres({
-  databaseDir: await mkdtemp(join(tmpdir(), "twiggy-foundation-")),
+  databaseDir,
   password,
   port,
   persistent: false,
@@ -39,10 +40,16 @@ try {
   const [probe] = await sql`SELECT * FROM state_probe`;
   assert.deepEqual(probe, { dish_id: "D0001", marker: "retained" });
   console.log("Both seeds match all source rows. Referencing state survived.");
-  if (process.argv[2] === "--live-mohan" && !process.env.npm_lifecycle_event) {
-    const cap = Number(process.env.MOHAN_CAP_INR);
+  const evaluation = process.argv[2] === "--eval";
+  if (evaluation || (process.argv[2] === "--live-mohan" && !process.env.npm_lifecycle_event)) {
+    const cap = Number(evaluation ? process.env.EVAL_CAP_INR : process.env.MOHAN_CAP_INR);
     const root = "https://api.aicredits.in/v1";
-    if (!(cap > 0) || !process.env.AICREDITS_API_KEY || process.env.AICREDITS_BASE_URL !== root)
+    if (
+      !(cap > 0) ||
+      !Number.isSafeInteger(Math.floor(cap * 1e6)) ||
+      !process.env.AICREDITS_API_KEY ||
+      process.env.AICREDITS_BASE_URL !== root
+    )
       throw Error("Live configuration missing");
     const { data } = await (
       await fetch(root + "/models", {
@@ -57,19 +64,22 @@ try {
       AICREDITS_CAP_INR: String(cap),
     };
     for (const [prefix, id] of [
-      ["AICREDITS_", "openai/gpt-5.4-nano"],
-      ["AICREDITS_EXTRACT_", "openai/gpt-5.4-mini"],
+      ["AICREDITS_", process.env.EVAL_ACTION_MODEL || "openai/gpt-5.4-nano"],
+      ["AICREDITS_EXTRACT_", process.env.EVAL_EXTRACT_MODEL || "openai/gpt-5.4-mini"],
     ]) {
       const m = data.find((m) => m.id === id && m.is_active);
+      if (!(m?.input_cost_per_token_inr > 0 && m.output_cost_per_token_inr > 0))
+        throw Error("Missing model or rates for " + id);
       env[prefix + "MODEL"] = id;
       env[prefix + "INPUT_INR"] = String(m.input_cost_per_token_inr * 1e6);
       env[prefix + "OUTPUT_INR"] = String(m.output_cost_per_token_inr * 1e6);
     }
-    const server = spawn(
-      process.execPath,
-      ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3175"],
-      { env, stdio: "inherit" },
-    );
+    const args = ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3175"];
+    if (evaluation) {
+      env.TWIGGY_USAGE_FILE = join(databaseDir, "usage.jsonl");
+      args.unshift("--import", "./scripts/eval-usage.mjs");
+    }
+    const server = spawn(process.execPath, args, { env, stdio: "inherit" });
     try {
       const deadline = Date.now() + 30000;
       while (server.exitCode === null) {
@@ -81,7 +91,10 @@ try {
         await new Promise((resolve) => setTimeout(resolve, 300));
       }
       if (server.exitCode !== null) throw Error("isolated server failed");
-      execFileSync(process.execPath, ["scripts/mohan.mjs", "--isolated"], { stdio: "inherit" });
+      if (evaluation) {
+        const { evaluate } = await import("./evaluate.mjs");
+        await evaluate(sql, env);
+      } else execFileSync(process.execPath, ["scripts/mohan.mjs", "--isolated"], { stdio: "inherit" });
     } finally {
       server.kill();
       const [spent] = await sql`SELECT micros FROM genie_spend`;

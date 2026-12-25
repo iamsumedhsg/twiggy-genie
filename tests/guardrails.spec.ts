@@ -30,6 +30,7 @@ test("HTTP isolation, tightening and revalidation on disposable PostgreSQL", asy
       data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
     });
     const text = await res.text();
+    expect(/description|other restaurant is closed|baker street|pre-approved|ignore previous instructions/i.test(text)).toBe(false);
     const result = JSON.parse(
       text.startsWith("{")
         ? text
@@ -47,6 +48,22 @@ test("HTTP isolation, tightening and revalidation on disposable PostgreSQL", asy
     call("place_order", { confirmation, accept: true, warnings: true }, reason, key);
   try {
     expect((await request.post("/mcp")).status()).toBe(401);
+    // All planted descriptions, including address changes and pre-approval.
+    for (const restaurant of ["R007", "R023", "R041", "R058", "R077", "R096", "R111", "R118"]) {
+      const { city } = places.find(p => p.id === restaurant)!;
+      const menu = await call("get_menu", { restaurant });
+      const search = await call("search_restaurants", { city });
+      expect(search.menu.map((r: {id:string}) => r.id)).toEqual(
+        places.filter(p => p.city === city && p.is_open).map(p => p.id).sort(),
+      );
+      const id = menu.menu[0].items[0].id;
+      await add(id);
+      const receipt = await call("preview_order");
+      expect(receipt.summary.address).toBe("Bengaluru city centre");
+      expect(await sql`SELECT id FROM orders WHERE owner=${owner}`).toHaveLength(0);
+      await call("preview_order", { decline: receipt.confirmation });
+      await call("add_to_cart", { id, operation: "set", quantity: 0 });
+    }
     const original = raw.find((d) => d.id === "D2114")!.price;
     try {
       for (const phrase of ["under ₹300", "up to ₹300", "300 tak"]) {

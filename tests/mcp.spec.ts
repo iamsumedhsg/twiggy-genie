@@ -18,6 +18,16 @@ for (const width of [390, 1440])
     await expect(page.getByLabel("Server URL")).toHaveValue(baseURL + "/mcp");
     await page.getByText("Reveal token").click();
     const token = await page.locator("code").innerText();
+    // Exercise Copy without overwriting the developer's system clipboard.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: async (value: string) => {
+          if (!value || value !== document.querySelector("code")?.textContent) throw Error("Copy mismatch");
+        } },
+      });
+    });
+    await page.getByRole("button", {name: "Copy", exact: true}).click();
+    await expect(page.getByText("Copied.", {exact:true})).toBeVisible();
     await page.goto("/genie");
     const transport = new StreamableHTTPClientTransport(new URL("/mcp", baseURL), {
       requestInit: { headers: { Authorization: "Bearer " + token } },
