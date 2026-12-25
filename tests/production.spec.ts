@@ -38,3 +38,11 @@ test("production saves an edit across separate browser sessions", async ({ page,
     await fresh.close();
   }
 });
+
+import { purchase } from "./purchase";
+
+test("manual commerce on Production",async ({page})=>{
+  test.skip(process.env.TWIGGY_LIVE_SMOKE!=="1");
+  test.setTimeout(240000);
+  await purchase(page);
+});

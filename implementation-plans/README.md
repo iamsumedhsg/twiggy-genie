@@ -1,12 +1,12 @@
 # Twiggy Genie implementation tracker
 
-Phase 02 passed at `1aca00a` on [Production](https://twiggy-genie-iota-tawny.vercel.app/signup). Phase 03 is next in a separate session.
+Phase 02 entry regression passed at bee0019. Phase 03 is in progress.
 
 | Phase | Deliverable | Retained branch | Status |
 |---|---|---|---|
 | 01 | [Application and data foundation](01-foundation.md) | `phase/01-foundation` | Complete at `a409909` |
 | 02 | [Identity, profile and tokens](02-accounts.md) | `phase/02-accounts` | Complete, tested at `1aca00a` |
-| 03 | [Catalogue, cart and consent](03-commerce.md) | `phase/03-commerce` | Pending |
+| 03 | [Catalogue, cart and consent](03-commerce.md) | `phase/03-commerce` | In progress |
 | 04 | [Authenticated remote MCP](04-mcp.md) | `phase/04-mcp` | Pending |
 | 05 | [Streaming Genie and multi-page journey](05-genie.md) | `phase/05-genie` | Pending |
 | 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Pending |

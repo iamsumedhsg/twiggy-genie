@@ -41,4 +41,4 @@ Compare filtered results with raw dishes. Exercise duplicate names, second-resta
 
 ## Execution evidence
 
-Pending. Record date, commands or manual steps, expected and observed results, and blockers here. Update the tracker and progress report at session end.
+2026-12-25 entry on phase/03-commerce at bee0019, matching main and phase/02-accounts. Only docs differ from 1aca00a. Passed npm.cmd ci --no-audit --no-fund --prefer-offline, npm.cmd run typecheck and npm.cmd run build. With BROWSER_CHANNEL=msedge, node scripts/test-database.mjs --accounts passed both catalogue comparisons, state preservation, both account widths and eval checks including all diets, isolation and revocation. With TWIGGY_LIVE_SMOKE=1, npx.cmd --no-install playwright test passed both Production account journeys from Phase 02, including fresh login and saved edits.

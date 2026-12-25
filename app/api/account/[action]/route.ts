@@ -1,3 +1,4 @@
+import { commerce, Refusal } from "../../../../lib/commerce";
 import { personalToken } from "../../../../lib/credentials";
 import { browserProfile, normalize } from "../../../../lib/profile";
 import { cookies } from "next/headers";
@@ -47,6 +48,14 @@ export async function POST(request: Request, context: RouteContext<"/api/account
     }
     const owner = await currentUser();
     if (!owner) return json({ to: "/login" }, 401);
+    if (action === "commerce") {
+      try {
+        return json(await commerce(sql, owner, body));
+      } catch (error) {
+        if (error instanceof Refusal) return json({ reason:error.reason, error:error.message },400);
+        throw error;
+      }
+    }
     if (action === "profile") {
       const parsed = browserProfile.safeParse(body);
       if (!parsed.success) return json({ error: "Check your address, coordinates, allergens and whole-rupee budget." }, 400);

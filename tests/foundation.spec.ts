@@ -34,7 +34,7 @@ for (const width of [390, 1440]) {
     await page.getByText("Save profile").click();
     await expect(page.getByText("Your cart is empty.")).toBeVisible();
     await expect(page.getByText("Send message")).toBeDisabled();
-    await expect(page.getByText("Place order")).toBeDisabled();
+    await expect(page.getByText("Preview order")).toBeDisabled();
     await fits();
     await page.getByRole("link", { name: "Profile" }).click();
     await page.getByLabel("Delivery address").fill("Park Road");
