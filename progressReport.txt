@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phase 01 implementation and functional checks are complete (1 of 6 mandatory phases). Its Git handoff awaits the owner's initial commit on main.
+Phase 01 accepted at a409909. Phase 02 code at 74d69c3 on phase/02-accounts passed locally. Hosted acceptance is pending.
 
 Frontend progress
-Sign-up, login, profile and Genie shells passed narrow and wide browser checks. Form and ordering actions are disabled pending their service phases.
+Sign-up, login, logout, profile editing, onboarding and personal token controls are interactive. Genie chat and ordering remain disabled.
 
 Verification and blockers
-Source checks, typecheck, production build, disposable PostgreSQL reseeding and browser checks passed. Hosted Neon connectivity, Vercel deployment, Inspector checks and evals remain unverified.
+Foundation rerun, locked install, typecheck, production build, PostgreSQL checks and three account tests passed. Neon and Vercel access is missing.
 
 Next session
-After the owner's initial commit, preserve that revision as phase/01-foundation. Start phase/02-accounts from main, read the tracker and Phase 02 plan, and rerun the foundation exit checks before implementation.
+Resume Phase 02 on phase/02-accounts. Configure isolated Neon Preview and Vercel, verify the hosted walkthrough, then complete the Production milestone before Phase 03.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -43,3 +43,14 @@ Next: Preserve the initial commit on the foundation branch and begin Phase 02 in
 Changes: Scheduled the first Vercel Preview during Phase 02 after the Neon schema and first account flow are ready. Production follows successful preview checks, with a persisted profile check on the live URL. Phase 04 reuses the project for MCP Inspector.
 Checks: Cross-checked foundation evidence, account acceptance and later hosted milestones. Planning update only.
 Next: Preserve the owner's initial foundation commit, then follow the Phase 02 plan. Hosted checks are pending.
+
+2026-12-25 | Foundation Git handoff
+Changes: Verified main and origin/main at a409909, retained phase/01-foundation locally and switched to phase/02-accounts at the same revision.
+Checks: Dataset, typecheck, production build and both viewport checks passed. The disposable database reported successful migration, two seeds, full-row verification and preservation of referencing state.
+Next: Begin accounts in a separate implementation session. Vercel Preview follows the first working sign-up/login flow.
+
+2026-12-25 | Phase 02 local implementation
+Changes: Added accounts, expiring sessions, profiles, confirmed delivery coordinates, allergen normalization and warnings, encrypted personal credentials, revocation and atomic eval issuance. The brief requires a fresh token for valid profiles, so unsupported allergens persist with a warning header and token-only JSON.
+Checks: Repeated Phase 01 checks at a409909. At 74d69c3 the locked install, typecheck, production build and node scripts/test-database.mjs --accounts with Edge passed. Fixed a local signup origin mismatch. Both viewport journeys and the eval test passed, including isolation, session expiry and revoked lookup.
+Blockers: No connected Neon or Vercel access. Preview and Production remain unverified.
+Next: Resume the Phase 02 hosted checks. Keep main and phase/01-foundation at a409909 pending acceptance.
