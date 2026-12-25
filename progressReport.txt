@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phases 01 and 02 accepted. Production runs Phase 02 code 1aca00a at https://twiggy-genie-iota-tawny.vercel.app/signup.
+Phases 01 through 03 accepted. Production runs Phase 03 code c530f35 at https://twiggy-genie-iota-tawny.vercel.app/signup.
 
 Frontend progress
-Sign-up, login, logout, profile editing, onboarding and personal token controls are interactive. Genie chat and ordering remain disabled.
+Accounts, profiles, tokens, manual catalogue search, saved carts, limits, checkout, tracking and cancellation are interactive. Genie chat remains disabled.
 
 Verification and blockers
-Neon migrations, seed, full catalogue verification, local suite, hosted accounts and both live persistence checks passed. No Phase 02 blocker.
+Neon migration and catalogue verification, six local checks and four live Edge journeys passed. No Phase 03 blocker.
 
 Next session
-Start Phase 03 in a separate session from accepted main. Rerun Phase 02 checks, using disposable PostgreSQL for the full suite and dedicated smoke accounts for Production.
+Start Phase 04 on phase/04-mcp from accepted main in a separate session. Rerun Phase 03 checks with disposable PostgreSQL and dedicated live accounts before remote MCP work.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -60,3 +60,9 @@ Changes: Linked the existing Vercel project. Migrated and seeded Neon. Owner cho
 Checks: Hosted account and eval suite passed. Corrected a protected team alias and an early form submission issue. Typecheck, build, disposable database and local browser tests passed. Redeployed 1aca00a. Live Edge sign-up, edit, logout and fresh-session read passed at 390 and 1440 px, including the ₹575 budget and sesame warning.
 Blockers: None. Synthetic test users remain in Neon. The local .env.local points to Production.
 Next: Phase 03 catalogue, cart and consent in a new session. Keep Phase 02 retained at handoff.
+
+2026-12-25 | Phase 03 commerce handoff
+Changes: Branched phase/03-commerce from bee0019 after confirming the retained Phase 02 tip. Added filtered menus, persisted cart and limits, shared guardrails, ten-minute consent, separate high-value confirmation, atomic order snapshots, tracking and cancellation. Migrated Neon and deployed to Vercel.
+Checks: Phase 02 entry passed locally and live. Corrected JSON imports and TypeScript inference. Typecheck, build and six local tests passed at b82fbf4. Production catalogue verification passed. Both checkout tests initially timed out after 240 seconds. Changed only the function region to Singapore at c530f35. All four live tests passed in 27.5 seconds, including stale recovery, warning acceptance, cancellation and separate high-value consent at both widths.
+Blockers: None. Production retains synthetic users and simulated orders. Keep destructive checks on disposable PostgreSQL.
+Next: Retain phase/03-commerce at handoff. Phase 04 remote MCP in a separate session.
