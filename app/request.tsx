@@ -1,9 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export function useRequest() {
   const [message, setMessage] = useState("");
-  const [pending, setPending] = useState(false);
+  // Keep server-rendered forms inert until their submit handlers are attached.
+  const [pending, setPending] = useState(true);
+  useEffect(() => setPending(false), []);
   async function send(action: string, data: object = {}) {
     setPending(true);
     setMessage("Working…");
