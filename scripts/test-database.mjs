@@ -71,7 +71,15 @@ try {
       { env, stdio: "inherit" },
     );
     try {
-      await new Promise((resolve) => setTimeout(resolve, 2500));
+      const deadline = Date.now() + 30000;
+      while (server.exitCode === null) {
+        const response = await fetch("http://127.0.0.1:3175/signup", {
+          signal: AbortSignal.timeout(2000),
+        }).catch(() => undefined);
+        if (response?.ok) break;
+        if (Date.now() >= deadline) throw Error("Isolated app did not become ready");
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
       if (server.exitCode !== null) throw Error("isolated server failed");
       execFileSync(process.execPath, ["scripts/mohan.mjs", "--isolated"], { stdio: "inherit" });
     } finally {
