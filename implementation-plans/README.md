@@ -1,6 +1,6 @@
 # Twiggy Genie implementation tracker
 
-[Phase 06 entry](06-delivery.md#execution-evidence) passed after the named-dish correction at `c91596c` on [Production](https://twiggy-genie-iota-tawny.vercel.app/signup).
+Phase 06 passed at `75eb2f4` on [Production](https://twiggy-genie-iota-tawny.vercel.app/signup) on 2026-12-26. [Evaluation results](../eval-results.md) cover all 40 intents. Only optional voice remains.
 
 | Phase | Deliverable | Retained branch | Status |
 |---|---|---|---|
@@ -9,7 +9,7 @@
 | 03 | [Catalogue, cart and consent](03-commerce.md) | `phase/03-commerce` | Complete, tested at `c530f35` |
 | 04 | [Authenticated remote MCP](04-mcp.md) | `phase/04-mcp` | Complete, tested at `87bd2e2` |
 | 05 | [Streaming Genie and multi-page journey](05-genie.md) | `phase/05-genie` | Complete, tested at `463460d`. [Production evidence](05-genie.md#2026-12-25-production-verification), [AI pipeline spec](../specs/ai-pipeline/spec.md) and [verification plan](../specs/ai-pipeline/plan.md) |
-| 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Entry passed, evaluation in progress |
+| 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Complete, tested at `75eb2f4`. [Release evidence](06-delivery.md#2026-12-26-release-verification) |
 | 07 | [Optional browser voice](07-voice.md) | `phase/07-voice` | Optional after R1–R8 |
 
 ### Branch and handoff checks

@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phases 01 through 05 accepted. Production runs 463460d from phase/05-genie at https://twiggy-genie-iota-tawny.vercel.app/signup.
+Phases 01 through 06 complete. Production runs 75eb2f4 from phase/06-delivery at https://twiggy-genie-iota-tawny.vercel.app/signup.
 
 Frontend progress
 Streaming chat, live cart updates, persistent limits and separate order confirmations are live alongside manual checkout and MCP.
 
 Verification and blockers
-Phase 06 entry on phase/06-delivery from b387dad stopped at desktop Mohan step 13. Local tests, hosted smoke tests, Inspector and mobile passed. Production held or spent an estimated ₹9.093654 of its ₹25 cumulative cap. Isolated evaluation has not run.
+Three scorer tests, 22 local application tests, ten hosted tests, Inspector and both Mohan walkthroughs passed. All 40 intents ran, with 32 task successes and zero observed stored violations. See eval-results.md for eight misses. Production held or spent ₹17.246254 of ₹25. The two isolated runs used or reserved ₹9.866513 of ₹15.
 
 Next session
-Resume phase/06-delivery. Resolve the desktop no-match for eight large dosas and repeat Phase 05 exit checks before starting the 40-intent evaluation. The Production ledger persists across deployments.
+Mandatory work is complete. Optional voice is a separate session. Before any further paid runs check allowances and remember the cumulative Production ledger.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -108,3 +108,9 @@ Changes: Created phase/06-delivery from b387dad. Verified GitHub visibility and 
 Checks: Locked install, typecheck, build, double seed and verification, 21 local tests after restoring committed LF snapshot bytes, ten Production tests and both Inspector identities passed. Mobile completed Mohan and desktop passed steps 1–12.
 Blockers: Desktop offered Medu Vada instead of flagging ₹2,176 against the ₹600 limit. No office order was placed. Production held or spent ₹9.093654 of ₹25. The separate ₹15 isolated allowance remains unused.
 Next: Resolve step 13 and rerun the walkthrough and consent checks. Keep main and phase/05-genie at b387dad until acceptance.
+
+2026-12-26 | Phase 06 evaluation and release
+Changes: With owner approval, fixed named dish discovery on phase/06-delivery. Repeated Phase 05 checks before implementing the runner. Added temporary cart auditing, state scoring, usage capture, injection checks, search improvements, README, evaluation results and architecture documentation.
+Checks: Verified clean checkout 75eb2f4, typecheck, production build, disposable migrations and double seed, three scoring and 22 application tests. All 40 prompts reached Genie. Five placements followed displayed consent. Ten hosted checks, both Inspector identities, both full browser journeys and additional stale consent checks passed. Reviewed repository timing and scanned history with Gitleaks.
+Blockers: No release blocker. Fixed the first run's Origin mismatch. An interrupted mobile turn passed on a fresh run. The final evaluation retained two unavailable outcomes, five dietary clarifications and one interruption as failures. See implementation-plans/06-delivery.md for exact evidence.
+Next: Keep phase/06-delivery local at handoff and publish only main. Optional Phase 07 remains unstarted.

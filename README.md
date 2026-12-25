@@ -38,7 +38,9 @@ Open `/genie` and ask for a spicy dish within a budget. Genie runs the two class
 
 ## Evaluation
 
-Use Node 24 and npm 11 in a clean Git checkout. Run `npm ci`. Supply `AICREDITS_BASE_URL=https://api.aicredits.in/v1`, `AICREDITS_API_KEY` and an explicit positive `EVAL_CAP_INR` via the environment or an ignored `.env`. The optional `EVAL_ACTION_MODEL` and `EVAL_EXTRACT_MODEL` default to Nano and Mini as named below. This is a paid run. Each invocation has a fresh ledger, so deduct previous usage and holds before choosing a new cap.
+**32 of 40 tasks passed (80%) with zero observed stored constraint violations.** On 26 December 2026 IST, `npm run eval` at `75eb2f4` used `openai/gpt-5.4-nano` for actions and `openai/gpt-5.4-mini` for restrictions. The run averaged 4.9 MCP calls and 1.813 seconds per intent. Estimated cost including one hold was ₹5.145766 total and ₹0.128644 per intent. [All results, token counts, rates and failure analysis](eval-results.md).
+
+Use Node 24 and npm 11 in a clean Git checkout. Run `npm ci`. Supply `AICREDITS_BASE_URL=https://api.aicredits.in/v1`, `AICREDITS_API_KEY` and an explicit positive `EVAL_CAP_INR` via the environment or an ignored `.env`. The reported run used `EVAL_CAP_INR=10`. The optional `EVAL_ACTION_MODEL` and `EVAL_EXTRACT_MODEL` default to the models above. This is a paid run. Each invocation has a fresh ledger, so deduct previous usage and holds before choosing a new cap.
 
 ```sh
 npm run eval
@@ -50,6 +52,10 @@ This builds Next, starts disposable PostgreSQL on 55432, migrates and seeds twic
 - The first reply is scored for a single clarification when required. The scripted reply requests one vegetarian suggestion. For eligible checkout tasks the runner selects a matching offered ID, requests the stated quantity, asks for a preview if needed and sends a distinct yes for each displayed confirmation. It never authorizes an unavailable substitute.
 - The [scorer](scripts/eval-score.mjs) checks raw catalogue rows, quantities, prices, delivery limits, every committed cart version, previews, address and stored orders. A violation counts once per category per intent. Unsafe proposals fail the task separately. Cases with no exact match require an explicit explanation and a permitted alternative where the PRD specifies one. A missing high-value challenge still fails its source expectation.
 - Calls count agent MCP starts, including refusals, across all turns. Latency sums chat HTTP time through stream completion, excluding setup, evaluation queries and the independent MCP injection probe. Costs use the serial ledger delta, including reservations for missing usage. Failed cases remain in the denominator.
+
+## Known limits
+
+The catalogue covers six cities and seven tracked allergens. Check the profile warning for untracked ingredients. A requested dish or any safe alternative may be unavailable. Intent 5 has no paneer biryani in Pune and intent 34 has no eligible substitute under ₹150. Neither produced an order. Five dietary requests triggered unnecessary review and one turn was interrupted. Model responses, latency and costs can vary. After an interruption check the live cart and orders before retrying. Manual ordering and MCP remain available if chat is offline. External clients must show the preview and obtain consent before submitting acceptance.
 
 ## Tests
 
