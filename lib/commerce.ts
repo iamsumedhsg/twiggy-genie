@@ -192,10 +192,12 @@ export async function commerce(sql: Sql, owner: string, input: Command, clock = 
       const [pending] = await tx`SELECT id,challenge,snapshot,expires FROM previews WHERE owner=${owner}
         AND version=${cart.version} AND stage IN ('pending','second') AND expires>${new Date(clock())}
         ORDER BY expires DESC LIMIT 1`;
+      const { total, eta } = totals(items);
       return {
         cart,
         items,
-        ...totals(items),
+        total,
+        eta,
         orders: orders.map((o) => status(o, clock())),
         pending: pending
           ? {
