@@ -77,6 +77,7 @@ export async function voiceJourney(page: Page, width: number) {
     send = button("Send message");
   const input = page.getByLabel("Message", { exact: true });
   const reply = page.locator(".reply");
+  const warning = page.locator(".voice").getByRole("alert");
   const headers = { origin: "http://127.0.0.1:3174" };
   const check = async (total: number, orders: number) => {
     const res = await page.request.post("/api/account/commerce", { headers, data: { action: "view" } });
@@ -105,13 +106,13 @@ export async function voiceJourney(page: Page, width: number) {
   await input.fill("Show my cart");
   await speak.click();
   await page.evaluate(() => window.eventsForVoice.fail("not-allowed"));
-  await expect(page.getByRole("alert")).toContainText("denied");
+  await expect(warning).toContainText("denied");
   await expect(input).toHaveValue("Show my cart");
   await send.click();
   await expect(reply.last()).toContainText("₹0");
   await speak.click();
   await page.evaluate(() => window.eventsForVoice.end());
-  await expect(page.getByRole("alert")).toContainText("No speech");
+  await expect(warning).toContainText("No speech");
   await speak.click();
   await page.evaluate(() => window.eventsForVoice.emit("Yes", false));
   await expect(page.locator(".voice")).toContainText("Listening… Yes");
@@ -162,7 +163,7 @@ export async function voiceJourney(page: Page, width: number) {
     mic.emit("No", true);
     mic.end();
   });
-  await expect(page.getByRole("alert")).toContainText("Nothing was sent");
+  await expect(warning).toContainText("Nothing was sent");
   await check(272, 0);
   await say("Yes.", "PLACED");
   await check(0, 1);
