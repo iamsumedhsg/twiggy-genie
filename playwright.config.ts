@@ -6,6 +6,7 @@ if (process.env.npm_lifecycle_event === "test:production") {
 const live = process.env.TWIGGY_LIVE_SMOKE === "1";
 
 export default defineConfig({
+  snapshotPathTemplate: "{testDir}/{testFilePath}-snapshots/{arg}{ext}",
   testDir: "./tests",
   projects: live
     ? [390, 1440].map((width) => ({
@@ -28,6 +29,9 @@ export default defineConfig({
           AICREDITS_BASE_URL: "http://127.0.0.1:3176/v1",
           AICREDITS_API_KEY: "fixture",
           AICREDITS_MODEL: "fixture",
+          AICREDITS_EXTRACT_MODEL: "fixture-mini",
+          AICREDITS_EXTRACT_INPUT_INR: "1",
+          AICREDITS_EXTRACT_OUTPUT_INR: "1",
           AICREDITS_CAP_INR: "10",
           AICREDITS_INPUT_INR: "1",
           AICREDITS_OUTPUT_INR: "1",

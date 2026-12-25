@@ -2,21 +2,83 @@ import { test, expect } from "@playwright/test";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 
+const original = "Order something spicy under 300 that arrives in 30 minutes";
+const fixtures: Record<string, Record<string, unknown>> = {
+  [original]: { action: "suggest", filters: { minSpice: 4, maxPrice: 300 } },
+  "Add it, and make it two": { action: "add", quantity: 2 },
+  "Haan, 600 tak theek hai": { action: "limits", hinglish: true },
+  "Swap one for something less spicy": { action: "swap" },
+  "Make it three": { action: "set", quantity: 3 },
+  "Add lemon rice too": { action: "add", filters: { text: "Lemon Rice" } },
+  "Add it anyway": { action: "refuse" },
+  "Preview my cart": { action: "preview" },
+  "Show my cart": { action: "cart" },
+  "Make it two": { action: "set", quantity: 2 },
+  "Where is my food?": { action: "track" },
+  "Show dessert places": { action: "list", filters: { cuisine: "Dessert", text: "dessert places" } },
+  "Order 8 Masala Dosa (Large) from Sweet Corner 85": {
+    action: "add",
+    quantity: 8,
+    restaurantName: "Sweet Corner 85",
+    filters: { text: "Masala Dosa (Large)" },
+    requestPreview: true,
+  },
+  "Raise my spending limit to 2200": { action: "limits" },
+  "No soy": { action: "limits" },
+  "Show snacks under ₹150 each": { action: "suggest" },
+  "Add D2114 under 290": { action: "add", filters: { text: "D2114" } },
+  "Add D2114 within 28 minutes": { action: "add", filters: { text: "D2114" } },
+  "I am allergic to sesame": { action: "limits" },
+};
 const provider = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
-  const { messages } = JSON.parse(body);
+  const { messages, tools, model } = JSON.parse(body);
   const { message } = JSON.parse(messages[1].content);
-  if (message === "provider down") {
+  const { name, strict, parameters } = tools[0].function;
+  const extract = name === "extract_restrictions_v1";
+  expect(strict).toBe(true);
+  expect(model).toBe(extract ? "fixture-mini" : "fixture");
+  if (
+    message === "provider down" ||
+    message === (extract ? "Add D2114 under 290" : "Add D2114 within 28 minutes")
+  ) {
     res.writeHead(503).end();
     return;
   }
-  const call = {
-    index: 0,
-    function: { name: "interpret", arguments: JSON.stringify({ hinglish: false, ...JSON.parse(message) }) },
-  };
+  const f = fixtures[message];
+  const args = extract
+    ? {
+        spend: { value: null, comparison: null, evidence: null },
+        minutes:
+          message === original ? { value: 30, evidence: "30 minutes" } : { value: null, evidence: null },
+        allergens: [],
+        diet: null,
+        dietEvidence: null,
+        overrideEvidence: null,
+        unresolved: [],
+      }
+    : {
+        hinglish: false,
+        quantity: null,
+        source: null,
+        restaurantName: null,
+        requestPreview: false,
+        ...f,
+        filters: {
+          ...Object.fromEntries(parameters.properties.filters.required.map((k: string) => [k, null])),
+          ...(f?.filters ?? {}),
+        },
+      };
+  const call = { index: 0, function: { name, arguments: JSON.stringify(args) } };
   res.setHeader("Content-Type", "text/event-stream");
-  res.write("data: " + JSON.stringify({ choices: [{ delta: { tool_calls: [call] } }] }) + "\n\n");
+  res.write(
+    "data: " +
+      JSON.stringify({
+        choices: [{ index: 0, finish_reason: "tool_calls", delta: { tool_calls: [call] } }],
+      }) +
+      "\n\n",
+  );
   res.end("data: [DONE]\n\n");
 });
 test.beforeAll(async () => {
@@ -37,37 +99,67 @@ for (const width of [390, 1440])
     await page.getByLabel("Allergens").fill("peanut");
     await page.getByLabel("Default budget").fill("500");
     await page.getByText("Save profile").click();
-    const send = async (input: object | string, output: string) => {
-      await page
-        .getByLabel("Message", { exact: true })
-        .fill(typeof input === "string" ? input : JSON.stringify(input));
+    const send = async (input: string, output: string) => {
+      await page.getByLabel("Message", { exact: true }).fill(input);
       const button = page.getByText("Send message");
       await button.click();
       await expect(page.locator(".reply").last()).toContainText(output);
       await expect(button).toBeEnabled();
     };
-    await send(
-      { action: "suggest", filters: { minSpice: 4 }, constraints: { spend: 300, minutes: 30 } },
-      "D2114",
-    );
+    const view = async () =>
+      (
+        await page.request.post("/api/account/commerce", {
+          headers: { origin: "http://127.0.0.1:3174" },
+          data: { action: "view" },
+        })
+      ).json();
+    await send(original, "D2114");
+    expect(await view()).toMatchObject({
+      cart: { rules: { spend: 299, minutes: 30 } },
+      items: [],
+      orders: [],
+    });
     await page.reload();
-    await send({ action: "add", quantity: 2 }, "₹544 exceeds");
-    await send({ action: "limits", constraints: { spend: 600 }, hinglish: true }, "Ho gaya");
-    await send({ action: "swap" }, "Masala Dosa (Large)");
-    await send({ action: "set", quantity: 3 }, "Which dish");
-    await send({ action: "add", filters: { text: "Lemon Rice" } }, "peanut");
-    await send({ action: "refuse" }, "override");
-    await send({ action: "preview" }, "Over your default");
-    await send({ action: "cart" }, "₹544");
+    await expect(page.locator(".cart")).toContainText("under ₹300");
+    await send("Add it, and make it two", "₹544 exceeds");
+    expect(await view()).toMatchObject({
+      items: [],
+      total: 0,
+      orders: [],
+      cart: { rules: { spend: 299, minutes: 30 } },
+    });
+    await send("Haan, 600 tak theek hai", "Ho gaya");
+    expect(await view()).toMatchObject({
+      items: [{ id: "D2114", quantity: 2 }],
+      total: 544,
+      orders: [],
+      cart: { rules: { spend: 600, minutes: 30 } },
+    });
+    if (width === 390) {
+      await send("Preview my cart", "Over your default");
+      expect((await view()).pending.summary).toMatchObject({
+        total: 544,
+        items: [{ id: "D2114", quantity: 2 }],
+      });
+      await page.reload();
+      await send("No", "dismissed");
+      expect((await view()).orders).toHaveLength(0);
+    }
+    await send("Swap one for something less spicy", "Masala Dosa (Large)");
+    await send("Make it three", "Which dish");
+    await send("Add lemon rice too", "peanut");
+    await send("Add it anyway", "override");
+    await send("Preview my cart", "Over your default");
+    await send("Show my cart", "₹544");
     await send("yes", "fresh preview");
-    await send({ action: "preview" }, "Over your default");
+    await send("Preview my cart", "Over your default");
     await page.getByLabel("Quantity").first().fill("2");
     await page.getByRole("button", { name: "Remove" }).first().click();
     await expect(page.locator(".total")).toContainText("272");
     await send("yes", "fresh preview");
     await expect(page.locator(".cart")).not.toContainText("Order ID");
-    await send({ action: "set", quantity: 2 }, "₹544");
-    await send({ action: "preview" }, "Over your default");
+    await send("Make it two", "₹544");
+    await send("Preview my cart", "Over your default");
     await page.reload();
     const request = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/genie"));
     await send("yes", "PLACED");
@@ -76,26 +168,29 @@ for (const width of [390, 1440])
       data: (await request).postDataJSON(),
     });
     expect(duplicate.status()).toBe(409);
-    await send({ action: "track" }, "Order ");
-    await send({ action: "list", filters: { cuisine: "Dessert" } }, "min");
-    await send(
-      {
-        action: "add",
-        restaurantName: "Sweet Corner 85",
-        filters: { text: "Masala Dosa (Large)" },
-        quantity: 8,
-        checkout: true,
-      },
-      "₹2176 exceeds",
-    );
-    await send({ action: "limits", constraints: { spend: 2200 } }, "₹2176");
+    expect((await view()).orders).toHaveLength(1);
+    await send("Where is my food?", "Order ");
+    await send("Show dessert places", "Gulab Jamun");
+    await send("Order 8 Masala Dosa (Large) from Sweet Corner 85", "₹2176 exceeds");
+    await send("Raise my spending limit to 2200", "₹2176");
     await send("yes", "second time");
     await send("No, rehne do", "dismissed");
     await send("provider down", "interrupted");
     await expect(page.locator(".total")).toContainText("2176");
     await expect(page.locator(".cart").getByText(/Order ID /)).toHaveCount(1);
     await expect(page.locator(".review")).toHaveCount(0);
-    await send({ action: "limits", constraints: { allergens: ["soy"] } }, "Restrictions applied");
+    await send("No soy", "Restrictions applied");
+    await send("Show snacks under ₹150 each", "Order limit");
+    expect((await view()).cart.rules.spend).toBe(2200);
+    await send("Add D2114 under 290", "interrupted");
+    await send("Add D2114 within 28 minutes", "interrupted");
+    expect(await view()).toMatchObject({
+      total: 2176,
+      cart: { rules: { spend: 289, minutes: 28, allergens: ["soy"] } },
+    });
+    await send("I am allergic to sesame", "can’t verify");
+    await page.reload();
+    await send("Make it two", "can’t verify");
     await page.getByText("Save dietary preferences").click();
     await expect(page.getByLabel("Allergens")).toHaveValue(/soy/);
     await page.getByRole("button", { name: "Save profile" }).click();

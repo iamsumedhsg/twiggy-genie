@@ -2,19 +2,16 @@ import "server-only";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { database } from "./db";
 import { orderingServer } from "./mcp";
-import { interpret, type Intent } from "./intent";
+import { interpret } from "./intent";
 import { Refusal, type View } from "./commerce";
 import type { Dish } from "./menu";
 
+import type { State } from "./agents/state";
+import { isDeepStrictEqual } from "node:util";
+import { compact } from "./agents/contracts";
+import { cap, display, reconcile } from "./agents/reconcile";
+import { filters } from "./menu";
 type Cart = View["cart"] & Pick<View, "items" | "total"> & { latestOrder?: string };
-type Preview = { confirmation: string; challenge?: string; version: number };
-export type State = {
-  selected?: string[];
-  version?: number;
-  pending?: Preview;
-  retry?: Intent;
-  last?: string;
-};
 type Receipt = { confirmation: string; summary: NonNullable<View["pending"]>["summary"] };
 type Order = { order: { id: string; status: string } };
 type Results = {
@@ -42,7 +39,7 @@ const describe = (d: Dish) =>
 const lines = (c: Pick<Cart, "items" | "total">) =>
   c.items.map((i) => i.quantity + " × " + i.name).join(", ") + " · ₹" + c.total;
 const yes = /^(yes|haan|ha|ji haan|yes please|confirm|yes confirm|haan ji)[.! ]*$/i;
-const no = /^(no|nope|nahi|cancel|rehne do|decline)\b/i;
+const no = /^(no|nope|nahi|cancel|rehne do|decline)(,? rehne do)?[.! ]*$/i;
 
 export async function respond(
   owner: string,
@@ -55,13 +52,14 @@ export async function respond(
 ) {
   const client = new Client({ name: "Genie", version: "1" });
   const server = orderingServer(database(), owner);
-  const [a, b] = InMemoryTransport.createLinkedPair();
+  const [transport, b] = InMemoryTransport.createLinkedPair();
   let calls = 0;
   async function tool<K extends keyof Results>(
     name: K,
     args: Record<string, unknown> = {},
   ): Promise<Results[K]> {
-    signal.throwIfAborted();
+    // A disconnected client may still need a verified tightening and a state refresh.
+    if (name !== "view_cart" && !(name === "search_restaurants" && args.constraints)) signal.throwIfAborted();
     if (++calls > 12) throw Error("round limit");
     step(name + " …");
     const result = await client.callTool({ name, arguments: args });
@@ -88,9 +86,10 @@ export async function respond(
   }
   try {
     await server.connect(b);
-    await client.connect(a);
+    await client.connect(transport);
     let cart = await tool("view_cart");
     state.version = cart.version;
+    if (previous.price && cap(previous.price) === cart.rules.spend) state.price = previous.price;
     const pending = previous.pending;
     if (yes.test(message)) {
       if (
@@ -121,43 +120,177 @@ export async function respond(
       }
       if (no.test(message)) return "Confirmation dismissed. Check your cart and recent orders.";
     }
-    const intent = await interpret(
+    if (no.test(message)) return "No changes made.";
+    const beforeVersion = cart.version;
+    const result = await interpret(
       message,
       {
-        items: cart.items.map(({ id, name, quantity }) => ({ id, name, quantity })),
+        items: cart.items.slice(0, 20).map(({ id, quantity }) => ({ id, quantity })),
         selected: previous.selected,
-        rules: cart.rules,
       },
       signal,
-    );
-    const hi = intent.hinglish;
+    ).catch((error: unknown) => ({ action: undefined, extraction: undefined, error }));
+    const a = result.action;
+    const failed = !a || !result.extraction || signal.aborted;
+    const {
+      changes: limits,
+      price,
+      question,
+      problem,
+      perItem,
+    } = reconcile(message, cart.rules, result.extraction, failed);
+    const hi = /\b(haan|tak|theek|liye|chahiye|nahi|mein|karo)\b/i.test(message) || !!a?.hinglish;
     const choose = hi ? "Kaunsi dish chahiye?" : "Which dish do you mean?";
-    const beforeVersion = cart.version;
-    const limits = intent.constraints;
+    if (question && state.question !== "diet") state.question = question;
     let save = "";
-    if (limits && Object.keys(limits).length) {
-      for (const key of ["spend", "minutes"] as const) {
-        const value = limits[key],
-          old = cart.rules[key];
-        if (value === undefined) continue;
-        if (
-          value === null ||
-          (old && value > old && !message.replaceAll(",", "").match(new RegExp("\\b" + value + "\\b")))
-        )
-          return "Please change that limit in Order limits.";
-      }
-      await tool("search_restaurants", { ...intent.filters, constraints: limits, version: beforeVersion });
+    const oldSpend = cart.rules.spend;
+    if (Object.keys(limits).length) {
+      const { diet, allergens, ...numeric } = limits;
+      const expected = {
+        ...cart.rules,
+        ...numeric,
+        diets: [...new Set([...cart.rules.diets, ...(diet ? [diet] : [])])],
+        allergens: [...new Set([...cart.rules.allergens, ...(allergens ?? [])])],
+      };
+      await tool("search_restaurants", { constraints: limits, version: beforeVersion });
       cart = await tool("view_cart");
-      if (cart.version !== beforeVersion + 1) return "Your cart changed. Please review it before continuing.";
+      if (cart.version !== beforeVersion + 1 || !isDeepStrictEqual(expected, cart.rules)) {
+        delete state.price;
+        return "Your cart changed. Please review it before continuing.";
+      }
       state.version = cart.version;
-      if (limits.diet || limits.allergens?.length)
+      if (price) state.price = price;
+      if (diet || allergens?.length)
         save = "\nRestrictions applied. Save them in Profile to keep them on your account.";
+      if (
+        !question &&
+        !problem &&
+        !failed &&
+        ((state.question === "diet" && (diet || allergens?.length)) ||
+          (state.question === "amount" && price) ||
+          (state.question === "time" && limits.minutes))
+      )
+        delete state.question;
     }
-    const plan =
-      intent.action === "limits" && limits?.spend && previous.version === beforeVersion && previous.retry
-        ? previous.retry
-        : intent;
-    const { action, quantity = 1 } = plan;
+    const limit = state.price ? display(state.price) : "₹" + cart.rules.spend;
+    if (cart.rules.spend) save += "\n" + (hi ? "Kharch ki limit " : "Order limit ") + limit;
+    if (cart.rules.minutes) save += " · " + cart.rules.minutes + " min";
+    if (failed) {
+      await tool("view_cart");
+      return (
+        ("error" in result && result.error instanceof Refusal
+          ? result.error.message
+          : "Genie was interrupted. Check your cart and try again.") + save
+      );
+    }
+    if (problem) return problem + save;
+    if (state.question)
+      return (
+        {
+          diet: "I can’t verify that restriction. Which supported allergy or diet do you mean?",
+          amount: "What exact order limit in rupees should I use?",
+          time: "How many minutes should delivery take?",
+        }[state.question] + save
+      );
+    const retry = previous.retry;
+    const resume =
+      retry &&
+      retry.owner === owner &&
+      retry.version === beforeVersion &&
+      a.action === "limits" &&
+      limits.spend &&
+      oldSpend &&
+      limits.spend > oldSpend &&
+      /^(?:haan[, ]*|yes[, ]*)?(?:₹?\d[\d,]* tak(?: theek hai)?|(?:raise|increase|change|set) (?:my |the )?(?:spending |spend )?(?:limit|budget|cap) to ₹?[\d,]+|up to ₹?[\d,]+)[.! ]*$/i.test(
+        message,
+      );
+    const review =
+      /\b(preview|checkout|review|order|place|mangwao|mangao)\b/i.test(message) &&
+      !/[?]|\b(not|no|mat|don't)\b/i.test(message);
+    const openSpicy = /\b(?:something|anything) spicy\b/i.test(message);
+    const milder = /\b(?:swap|replace)\b.*\b(?:less spicy|milder)\b/i.test(message);
+    const dessertPlaces = /\bdesserts? (places|restaurants|shops)\b/i.test(message);
+    const proposed = filters.parse(compact(a.filters));
+    if (dessertPlaces) {
+      proposed.cuisine = "Dessert";
+      delete proposed.text;
+    }
+    const explicit = (value: string | undefined | null) =>
+      !!value && message.toLowerCase().includes(value.toLowerCase());
+    if (proposed.city && !explicit(proposed.city)) delete proposed.city;
+    if (proposed.restaurant && !explicit(proposed.restaurant)) delete proposed.restaurant;
+    if (proposed.cuisine && !explicit(proposed.cuisine)) delete proposed.cuisine;
+    if (limits.spend) delete proposed.maxPrice;
+    if (limits.minutes) delete proposed.maxEta;
+    if (openSpicy) {
+      proposed.minSpice = 4;
+      delete proposed.maxSpice;
+      if (!explicit(proposed.text) || /^(something )?spicy$/i.test(proposed.text!)) delete proposed.text;
+    }
+    if (milder && !explicit(a.source) && cart.items.length === 1) a.source = null;
+    if (a.action === "add" && /\badd (it|this|that)\b/i.test(message)) {
+      if (previous.selected?.length !== 1) return choose + save;
+      proposed.text = previous.selected[0];
+    }
+    const plan = resume
+      ? {
+          action: retry.action,
+          quantity: retry.quantity,
+          source: retry.source,
+          filters: { text: retry.id },
+          checkout: retry.checkout,
+          restaurantName: null,
+        }
+      : {
+          action: dessertPlaces
+            ? ("list" as const)
+            : openSpicy && /^(order|find|suggest|show)/i.test(message)
+              ? ("suggest" as const)
+              : a.action,
+          quantity: a.quantity ?? 1,
+          source: a.source ?? undefined,
+          restaurantName: explicit(a.restaurantName) ? a.restaurantName : null,
+          filters: proposed,
+          checkout: review && a.requestPreview,
+        };
+    const { action, quantity } = plan;
+    if (action === "preview" && !review) return "Please request an order preview." + save;
+    if (["add", "set", "remove", "swap"].includes(action) && !resume) {
+      if (
+        action === "add" &&
+        plan.filters.text &&
+        !explicit(plan.filters.text) &&
+        !previous.selected?.includes(plan.filters.text)
+      )
+        return choose + save;
+      if (
+        !/\b(add|order|swap|replace|make|set|change|remove|delete|increase|reduce|liye|karo|daal|hata|kar do)\b/i.test(
+          message,
+        ) ||
+        /\b(not|don't|mat)\b/i.test(message)
+      )
+        return choose + save;
+      const count = message
+        .match(
+          /\b(?:make it|set (?:it )?to|add|order|swap|liye)\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/i,
+        )?.[1]
+        ?.toLowerCase();
+      const stated =
+        count &&
+        (Number(count) ||
+          ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(count));
+      if (
+        (stated && stated !== quantity) ||
+        (!stated && quantity > 1 && !message.match(new RegExp("\\b" + quantity + "\\b")))
+      )
+        return "What quantity would you like?" + save;
+      if (
+        previous.version !== undefined &&
+        previous.version !== beforeVersion &&
+        (!plan.filters.text || !explicit(plan.filters.text))
+      )
+        return "Your cart changed. Please review it before continuing." + save;
+    }
     if (action === "limits" || action === "cart") return (hi ? "Cart abhi " : "Cart ") + lines(cart) + save;
     if (action === "clarify") return choose + save;
     if (action === "refuse" || /\b(anyway|ignore (my|the) (allerg|diet|rules))/i.test(message))
@@ -189,7 +322,9 @@ export async function respond(
       );
     }
     if (action === "preview") return await preview();
-    const f = { ...plan.filters };
+    const f: import("./menu").Filters = { ...plan.filters };
+    if (perItem !== undefined) f.maxPrice = perItem;
+
     const editing = ["swap", "set", "remove"].includes(action);
     const source = plan.source ?? (action !== "swap" ? f.text : undefined);
     const match = cart.items.filter(
@@ -202,8 +337,15 @@ export async function respond(
     if (editing && match.length !== 1) return choose + save;
     const from = match[0];
     let id = from?.id;
+    let projected = action === "set" ? cart.total + (quantity - from.quantity) * from.price : 0;
+    if (action === "swap" && quantity > from.quantity) return choose + save;
     if (action === "add" || action === "suggest" || action === "list" || action === "swap") {
       if (action === "swap") {
+        if (!resume && milder) {
+          delete f.text;
+          delete f.minSpice;
+          delete f.cuisine;
+        }
         f.restaurant = from.restaurant_id;
         if (!f.text) {
           if (!from.spice_level) return "That dish is already at spice level zero.";
@@ -272,27 +414,25 @@ export async function respond(
         state.selected = candidates.slice(0, 3).map((d) => d.id);
         return candidates.slice(0, 3).map(describe).join("\n") + "\n" + choose + save;
       }
-      const projected = cart.total + quantity * (dish.price - (action === "swap" ? from.price : 0));
-      if (cart.rules.spend && projected > cart.rules.spend) {
-        state.retry = {
-          action,
-          quantity,
-          source: from?.id,
-          filters: { text: id },
-          checkout: plan.checkout || !!plan.restaurantName,
-          hinglish: hi,
-        };
-        return (
-          "₹" +
-          projected +
-          " exceeds your ₹" +
-          cart.rules.spend +
-          " limit. What new limit would you like?" +
-          save
-        );
-      }
+      projected = cart.total + quantity * (dish.price - (action === "swap" ? from.price : 0));
     }
     if (!id) return choose;
+    if (cart.rules.spend && projected > cart.rules.spend && action !== "remove") {
+      state.retry = {
+        owner,
+        version: cart.version,
+        action,
+        quantity,
+        id,
+        source: action === "swap" ? from.id : undefined,
+        checkout: plan.checkout,
+      };
+      return (
+        (hi
+          ? "₹" + projected + " aapki " + limit + " limit se zyada hai. Nayi limit kya hai?"
+          : "₹" + projected + " exceeds your limit (" + limit + "). What new limit would you like?") + save
+      );
+    }
     const edited = await tool("add_to_cart", {
       id,
       version: cart.version,

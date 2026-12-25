@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
+import { cap, display, type Price } from "../../lib/agents/reconcile";
 import Chat from "./chat";
 import type { Command, View, Result } from "../../lib/commerce";
 import type { Filters } from "../../lib/menu";
@@ -8,6 +9,7 @@ import { centres } from "../../lib/profile";
 import { useRequest } from "../request";
 
 export default function Kitchen({ initial, city }: { initial: View; city: string }) {
+  const [price, setPrice] = useState<Price>();
   const [view, setView] = useState(initial);
   const [menu, setMenu] = useState<Result["menu"]>();
   const { send, pending, message, setMessage } = useRequest();
@@ -82,7 +84,7 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
         {message}
       </div>
       <fieldset disabled={pending || editing} className="workspace kitchen">
-        <Chat refresh={refresh} />
+        <Chat onPrice={setPrice} refresh={refresh} />
         <section className="panel finder">
           <h2>Find a dish</h2>
           <form
@@ -241,7 +243,9 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
           {items.length > 0 && <p>Delivery in about {Math.ceil(view.eta)} min</p>}
           <details>
             <summary>
-              Order limits {rules.spend && "· ₹" + rules.spend}{" "}
+              Order limits{" "}
+              {rules.spend &&
+                "· " + (price && cap(price) === rules.spend ? display(price) : "₹" + rules.spend)}{" "}
               {rules.minutes && "· " + rules.minutes + " min"}
             </summary>
             <form

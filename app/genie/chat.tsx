@@ -1,8 +1,15 @@
 "use client";
+import type { Price } from "../../lib/agents/reconcile";
 import { useState, useEffect, useRef } from "react";
 
-type Turn = { id: string; request: string; steps: string[]; text: string; shown?: string };
-export default function Chat({ refresh }: { refresh: () => Promise<void> }) {
+type Turn = { price?: Price; id: string; request: string; steps: string[]; text: string; shown?: string };
+export default function Chat({
+  refresh,
+  onPrice,
+}: {
+  onPrice: (p?: Price) => void;
+  refresh: () => Promise<void>;
+}) {
   const [rows, setRows] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -13,7 +20,9 @@ export default function Chat({ refresh }: { refresh: () => Promise<void> }) {
   async function history() {
     const r = await fetch("/api/genie");
     if (!r.ok) throw Error();
-    setRows(await r.json());
+    const turns: Turn[] = await r.json();
+    setRows(turns);
+    onPrice(turns.at(-1)?.price);
   }
   useEffect(() => {
     history()
@@ -57,6 +66,7 @@ export default function Chat({ refresh }: { refresh: () => Promise<void> }) {
           if (event.part) turn.text += event.part;
           if (event.done) {
             turn.shown = event.shown;
+            onPrice(event.price);
             finished = true;
           }
           show();

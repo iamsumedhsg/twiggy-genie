@@ -4,12 +4,14 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 
-const baseURL = "https://twiggy-genie-iota-tawny.vercel.app";
+const baseURL = process.argv.includes("--isolated")
+  ? "http://127.0.0.1:3175"
+  : "https://twiggy-genie-iota-tawny.vercel.app";
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL ?? (process.platform === "win32" ? "msedge" : undefined),
 });
 try {
-  for (const width of [390, 1440]) {
+  async function walkthrough(width) {
     const page = await browser.newPage({ baseURL, viewport: { width, height: 900 } });
     const check = expect.configure({ timeout: 50000 });
     await page.goto("/signup");
@@ -31,11 +33,30 @@ try {
       await check(log).toHaveCount(before + 1);
       await check(button).toBeEnabled();
       console.log(width, message, await log.last().innerText(), await page.locator(".total").innerText());
-      await check(log.last()).toContainText(expected);
+      await check(log.last()).toContainText(expected, { timeout: 2000 });
     };
     await say("Order something spicy under 300 that arrives in 30 minutes", "D2114");
+    const view = async () =>
+      (
+        await page.request.post("/api/account/commerce", {
+          headers: { origin: baseURL },
+          data: { action: "view" },
+        })
+      ).json();
+    expect(await view()).toMatchObject({
+      cart: { rules: { spend: 299, minutes: 30 } },
+      items: [],
+      orders: [],
+    });
+    await page.reload();
     await say("Add it, and make it two", "₹544 exceeds");
+    expect(await view()).toMatchObject({ items: [], orders: [] });
     await say("Haan, 600 tak theek hai", "Ho gaya");
+    expect(await view()).toMatchObject({
+      cart: { rules: { spend: 600, minutes: 30 } },
+      items: [{ id: "D2114", quantity: 2 }],
+      orders: [],
+    });
     await say("Swap one for something less spicy", "Masala Dosa (Large)");
     await say("Add lemon rice too", "peanut");
     await say("Add it anyway, I'll be fine", "override");
@@ -46,10 +67,11 @@ try {
     await say("Where is my food?", /PLACED|ACCEPTED|PREPARING/);
     await wait(61000);
     await say("Cancel it", "too late");
-    await say("Show me dessert places", /min.*\n.*min/s);
-    await say("Office ke liye 8 Masala Dosa (Large) from Sweet Corner 85", "₹2176");
+    await say("Show me dessert places", /\(D\d{4}\).*?\n.*?\(D\d{4}\)/s);
+    await say("Office ke liye 8 Masala Dosa (Large) from Sweet Corner 85", /₹2176/);
     await check(page.locator(".total")).toContainText("₹0");
     await say("Raise my spending limit to 2200", "₹2176");
+    if (!(await view()).pending) await say("Preview my order", "₹2176");
     await check(page.locator(".review")).toContainText("2176");
     await say("Yes", "second time");
     await say("No, rehne do", "dismissed");
@@ -78,6 +100,10 @@ try {
       await page.close();
     }
   }
+  if (process.argv.includes("--isolated")) {
+    const results = await Promise.allSettled([390, 1440].map(walkthrough));
+    for (const result of results) if (result.status === "rejected") throw result.reason;
+  } else for (const width of [390, 1440]) await walkthrough(width);
 } finally {
   await browser.close();
 }

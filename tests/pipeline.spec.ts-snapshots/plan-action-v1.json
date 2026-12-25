@@ -1,0 +1,191 @@
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "suggest",
+        "list",
+        "add",
+        "set",
+        "remove",
+        "swap",
+        "preview",
+        "track",
+        "cancel",
+        "limits",
+        "clarify",
+        "refuse",
+        "cart"
+      ]
+    },
+    "hinglish": {
+      "type": "boolean"
+    },
+    "quantity": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "source": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "restaurantName": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "filters": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "Bengaluru",
+                "Chennai",
+                "Delhi",
+                "Hyderabad",
+                "Mumbai",
+                "Pune"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cuisine": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "restaurant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "veg": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "minSpice": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maxSpice": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maxPrice": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "minRating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maxEta": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "city",
+        "cuisine",
+        "text",
+        "restaurant",
+        "veg",
+        "minSpice",
+        "maxSpice",
+        "maxPrice",
+        "minRating",
+        "maxEta"
+      ],
+      "additionalProperties": false
+    },
+    "requestPreview": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "action",
+    "hinglish",
+    "quantity",
+    "source",
+    "restaurantName",
+    "filters",
+    "requestPreview"
+  ],
+  "additionalProperties": false
+}

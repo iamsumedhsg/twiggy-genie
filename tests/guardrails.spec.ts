@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { reconcile } from "../lib/agents/reconcile";
 import postgres from "postgres";
 import { bearerOwner } from "../lib/bearer";
 import raw from "../twiggy_genie_v1/dishes.json" with { type: "json" };
@@ -46,6 +47,23 @@ test("HTTP isolation, tightening and revalidation on disposable PostgreSQL", asy
     call("place_order", { confirmation, accept: true, warnings: true }, reason, key);
   try {
     expect((await request.post("/mcp")).status()).toBe(401);
+    const original = raw.find((d) => d.id === "D2114")!.price;
+    try {
+      for (const phrase of ["under ₹300", "up to ₹300", "300 tak"]) {
+        const { changes } = reconcile(phrase, { diets: [], allergens: [] });
+        await call("search_restaurants", { text: "D2114", constraints: changes });
+        for (const price of [299, 300, 301]) {
+          await sql`UPDATE dishes SET price=${price} WHERE id='D2114'`;
+          const allowed = price < 300 || (price === 300 && !phrase.startsWith("under"));
+          await add("D2114", allowed ? undefined : "spend");
+          if (allowed) await call("add_to_cart", { id: "D2114", operation: "set", quantity: 0 });
+          expect((await call("view_cart")).items).toEqual([]);
+        }
+      }
+    } finally {
+      await sql`UPDATE dishes SET price=${original} WHERE id='D2114'`;
+      await call("search_restaurants", { text: "D2114", constraints: { spend: null } });
+    }
     for (const allergen of new Set(raw.flatMap((d) => d.allergens))) {
       const dish = raw.find(
         (d) => d.allergens.includes(allergen) && places.find((p) => p.id === d.restaurant_id)?.is_open,
