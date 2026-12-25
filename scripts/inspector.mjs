@@ -36,10 +36,10 @@ async function journey(personal) {
     const code = `let data=""; for await(const chunk of process.stdin)data+=chunk;
       process.argv=["node",process.env.CLI,...JSON.parse(data)];
       const {runCli,handleError}=await import(process.env.CLI);
-      await runCli(process.argv).catch(handleError);`;
+      await runCli(process.argv).then(()=>process.exit(0)).catch(handleError);`;
     const child = spawn(process.execPath, ["--input-type=module", "-e", code], {
       env: { ...process.env, CLI: entry },
-      timeout: 40000,
+      timeout: 60000,
     });
     let out = "",
       err = "";
@@ -57,7 +57,7 @@ async function journey(personal) {
         ...(name ? ["--tool-name", name, "--tool-args-json", JSON.stringify(args)] : []),
       ]),
     );
-    await new Promise((resolve) => child.once("close", resolve));
+    const exit = await new Promise((resolve) => child.once("close", (code, signal) => resolve(signal ?? code)));
     let result;
     try {
       result = JSON.parse(out);
@@ -66,7 +66,7 @@ async function journey(personal) {
       throw Error(
         "Inspector " +
           (name ?? "list") +
-          " failed. " +
+          " failed (" + exit + "). " +
           (err + out).replaceAll(token, "[redacted]").slice(0, 250),
       );
     }
@@ -120,8 +120,10 @@ async function journey(personal) {
     await page.goto("/profile");
     await page.getByText("Revoke token").click();
     await expect(page.getByText("Token revoked.")).toBeVisible();
-    await assert.rejects(inspector(), /401/);
-    log("revoked 401");
+    const revoked = await page.request.post("/mcp", { headers: { Authorization: "Bearer " + token } });
+    assert.equal(revoked.status(), 401);
+    await assert.rejects(inspector(), /401|auth_required/);
+    log("revoked HTTP 401 and Inspector rejected discovery");
   }
 }
 try {

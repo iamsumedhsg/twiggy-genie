@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phases 01 through 03 accepted. Production runs Phase 03 code c530f35 at https://twiggy-genie-iota-tawny.vercel.app/signup.
+Phases 01 through 04 accepted. Production runs Phase 04 code 87bd2e2 at https://twiggy-genie-iota-tawny.vercel.app/signup with Streamable HTTP at /mcp.
 
 Frontend progress
-Accounts, profiles, tokens, manual catalogue search, saved carts, limits, checkout, tracking and cancellation are interactive. Genie chat remains disabled.
+Profile displays the MCP endpoint and personal token controls. Refresh Genie to see the same cart, consent, tracking and cancellation as external clients. Manual checkout remains available. Genie chat remains disabled.
 
 Verification and blockers
-Neon migration and catalogue verification, six local checks and four live Edge journeys passed. No Phase 03 blocker.
+Eleven local tests, ten live checks and Inspector passed. No Phase 04 blocker.
 
 Next session
-Start Phase 04 on phase/04-mcp from accepted main in a separate session. Rerun Phase 03 checks with disposable PostgreSQL and dedicated live accounts before remote MCP work.
+Start Phase 05 on phase/05-genie from accepted main in a separate session. Repeat Phase 04 checks before starting streaming Genie.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -66,3 +66,9 @@ Changes: Branched phase/03-commerce from bee0019 after confirming the retained P
 Checks: Phase 02 entry passed locally and live. Corrected JSON imports and TypeScript inference. Typecheck, build and six local tests passed at b82fbf4. Production catalogue verification passed. Both checkout tests initially timed out after 240 seconds. Changed only the function region to Singapore at c530f35. All four live tests passed in 27.5 seconds, including stale recovery, warning acceptance, cancellation and separate high-value consent at both widths.
 Blockers: None. Production retains synthetic users and simulated orders. Keep destructive checks on disposable PostgreSQL.
 Next: Retain phase/03-commerce at handoff. Phase 04 remote MCP in a separate session.
+
+2026-12-25 | Phase 04 remote MCP handoff
+Changes: Created phase/04-mcp from 1378efe. Added eight typed bearer tools, persistent search constraints, profile endpoint, connection guide and Inspector checks. Deployed 87bd2e2 to the existing Vercel project.
+Checks: Phase 03 passed locally and live. Both SDK protocols negotiated before mutations. Corrected output schemas after Inspector rejected late refusals. Eleven local and ten live tests passed. Inspector Web and Genie showed the same two D2114 at ₹544. CLI checks passed for both token types, early and late cancellation, HTTP 401 and rejected discovery after revocation.
+Blockers: None. Test identities and simulated orders remain in Neon. Keep destructive checks on disposable PostgreSQL.
+Next: Retain phase/04-mcp at handoff. Start Phase 05 separately after repeating Phase 04 checks.
