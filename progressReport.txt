@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phases 01 through 04 accepted. Phase 05 is open on phase/05-genie, locally verified at 648d763. Production remains on Phase 04 code 87bd2e2 at https://twiggy-genie-iota-tawny.vercel.app/signup.
+Phases 01 through 04 accepted. Phase 05 is open on phase/05-genie, offline suite verified at e3e03e8. Production remains on Phase 04 code 87bd2e2 at https://twiggy-genie-iota-tawny.vercel.app/signup.
 
 Frontend progress
-Phase 05 adds streaming chat, saved turns, tool activity, live cart sync and profile review. Production still offers manual checkout and MCP.
+Phase 05 shows the verified order limit in the cart and chat. The original amount and comparison survive reloads. Production still offers manual checkout and MCP.
 
 Verification and blockers
-Phase 04 entry passed locally and live. All 13 Phase 05 local tests passed with a streaming fixture. Owner will configure AICredits. Real model and Production checks remain pending.
+Phase 04 entry passed locally and live. All 21 offline tests passed, including the missed ₹299 cap, separate consent and independent role failures. The owner requested a local handoff pending Production configuration.
 
 Next session
-Resume phase/05-genie with provider configuration. Follow the Phase 05 plan for live acceptance before merging. Main remains at 0b1c573.
+Resume phase/05-genie. See implementation-plans/05-genie.md for model evaluation and remaining checks. Keep main at 0b1c573 until hosted acceptance. Do not reuse the session's ₹25 approval.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -84,3 +84,15 @@ Changes: Created phase/05-genie from 0b1c573. Included approved test command edi
 Checks: Phase 04 passed 11 local tests, 10 live checks and Inspector with personal and eval tokens. Corrected a manual checkout race and ambiguous selectors. Locked install, typecheck, build, migration, both seeds and all 13 local tests passed at 648d763. Both browser widths used real PostgreSQL and MCP with fixture model output.
 Blockers: Provider configuration and live language, billing and acceptance checks pending. No Phase 05 Production changes. Owner requested holding the merge.
 Next: Resume this branch, verify with AICredits, migrate and deploy, repeat hosted checks and capture the Mohan and Inspector evidence before acceptance.
+
+2026-12-25 | Phase 05 pipeline planning
+Changes: Added a plan for separate restriction extraction and action planning, strict Zod contracts, deterministic checks and server-owned consent. Recorded the owner's exclusive “under” and inclusive “up to” or “tak” price boundaries.
+Checks: Reviewed the current schemas, MCP null semantics, consent path and 432-call isolated benchmark. Mini extracted the requested changes on 34 of 36 relevant trials. No application code or provider calls were needed for this planning pass.
+Blockers: The live spending-limit regression remains open. The proposed pipeline has not been implemented or verified.
+Next: Reproduce the omitted cap offline, prevent null from clearing limits, then verify both model contracts and resulting commerce state.
+
+2026-12-25 | Phase 05 dual-model pipeline
+Changes: Resumed phase/05-genie. Split strict action and restriction calls, reserved shared spend, verified wording and evidence, persisted version-bound retries and safety questions, and displayed the verified cap. Added natural-language regression fixtures, model evaluation and isolated Mohan verification.
+Checks: Reproduced both missing-cap failures. Phase 04 hosted tests and Inspector passed on the matching version. At e3e03e8 typecheck, build and 21 offline tests passed. With runner 0bd9716 both isolated real-model widths completed the ₹299 block, ₹600 recovery, warning, placement and ₹2,176 decline. Held or spent ₹14.078516 of ₹25 including development attempts. See implementation-plans/05-genie.md for commands and failures.
+Blockers: One extraction evaluation call was unverified and some model proposals were inaccurate. Production has no model settings. Owner requested no deployment or merge pending configuration.
+Next: Resume this branch for hosted acceptance with a new allowance and configured dual models. Repeat the hosted walkthrough and Inspector checks. Keep main at 0b1c573.

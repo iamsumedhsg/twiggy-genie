@@ -8,7 +8,7 @@ Phase 04 passed at `87bd2e2` on [Production](https://twiggy-genie-iota-tawny.ver
 | 02 | [Identity, profile and tokens](02-accounts.md) | `phase/02-accounts` | Complete, tested at `1aca00a` |
 | 03 | [Catalogue, cart and consent](03-commerce.md) | `phase/03-commerce` | Complete, tested at `c530f35` |
 | 04 | [Authenticated remote MCP](04-mcp.md) | `phase/04-mcp` | Complete, tested at `87bd2e2` |
-| 05 | [Streaming Genie and multi-page journey](05-genie.md) | `phase/05-genie` | Local checks passed at `648d763`. Awaiting provider setup and live acceptance |
+| 05 | [Streaming Genie and multi-page journey](05-genie.md) | `phase/05-genie` | Open. ₹299 regression fixed locally at `e3e03e8`, 21 tests and both isolated AICredits walkthroughs passed. Production awaits owner configuration. [AI pipeline spec](../specs/ai-pipeline/spec.md) and [verification plan](../specs/ai-pipeline/plan.md) |
 | 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Pending |
 | 07 | [Optional browser voice](07-voice.md) | `phase/07-voice` | Optional after R1–R8 |
 
@@ -29,6 +29,8 @@ The owner chose direct Production development on 2026-12-25. Use the single twig
 For a three-day build, target foundation, identity and the first commerce session on day one, finish commerce and MCP integration on day two, and reserve day three for Genie acceptance, evals and delivery. These are scheduling targets. A failed exit check keeps the phase active across sessions. Start each new phase in a separate session.
 
 ### Confirmed product decisions
+
+- “Under ₹300” excludes ₹300. “Up to ₹300” and “300 tak” include it. For integer rupees Genie translates the first phrase to the inclusive MCP cap of ₹299 and the other two to ₹300. Preserve the dataset and eval expectations.
 
 - Following brief.md line 22, valid eval profiles always receive a fresh token. Preserve unsupported allergens and warn via `X-Twiggy-Warning` while keeping the JSON token-only. Profile editing names the unsupported restrictions.
 

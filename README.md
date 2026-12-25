@@ -40,4 +40,11 @@ Run `npm test` after `npm ci`. It builds Next, migrates and seeds disposable Pos
 
 Run `npm run test:production` separately for the hosted account, checkout and MCP checks at both screen widths. This creates test accounts and simulated orders on Production. Use `npm run test:production -- --list` to list those checks without contacting the live app.
 
+### Isolated provider verification
+
+Use Node 24 with an explicitly approved allowance. Set `AICREDITS_BASE_URL` and `AICREDITS_API_KEY` in the ignored `.env`. The following commands fetch active Mini and Nano rates from AICredits. Assign separate caps whose sum stays within the approved amount.
+
+- Set `PIPELINE_EVAL_INR`. Run `node --env-file=.env scripts/pipeline-eval.mjs --live probe` first. Check both responses before running `node --env-file=.env scripts/pipeline-eval.mjs --live`. The journal in `temp/pipeline.jsonl` includes holds and prevents repeated attempts. Preserve it when starting a new evaluation. Run `node scripts/pipeline-eval.mjs` for offline scoring. Action labels cover selected requests with clear action expectations. The server handles consent separately.
+- After building, set `MOHAN_CAP_INR` for one run of `node --env-file=.env scripts/test-database.mjs --live-mohan`. This starts a disposable database and a loopback production build on port 3175. Each run starts a new ledger. Deduct all previous charges and holds before assigning another cap. The runner checks the personal token with the SDK. Hosted Inspector verification is separate.
+
 The local chat specs use a streaming fixture on port 3176 and real MCP and PostgreSQL. They exercise the ordering logic independently of language recognition. After deploying the configured Phase 05 revision, run `node scripts/mohan.mjs` for the paid English and Hinglish walkthrough at both widths. It creates simulated orders, waits for preparation and compares the final cart through the SDK. Repeat the external cart check with Inspector as described in the phase plan.
