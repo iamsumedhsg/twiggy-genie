@@ -36,4 +36,12 @@ Complete a voice order and a declined order. Verify a spoken yes before preview 
 
 ## Execution evidence
 
-Pending. Record date, commands or manual steps, expected and observed results, and blockers here. Update the tracker and progress report at session end.
+### 2026-12-26 entry
+
+Created phase/07-voice from 3f84ac4 on main, origin/main and phase/06-delivery. Only evidence changed after 75eb2f4. Verified R1–R8 through the retained links, README, ARCHITECTURE.md and results. `gh repo view iamsumedhsg/twiggy-genie --json createdAt,visibility,url,defaultBranchRef` confirmed public main and the recorded creation time after the owner-confirmed unlock. `gitleaks git --redact --log-opts='--all' --no-banner` found no leaks in 28 commits.
+
+On Windows with Node 24, npm 11 and Edge, cloned the local phase/06-delivery branch using `git clone --no-hardlinks --single-branch --branch phase/06-delivery . <temporary-path>`. Ran `npm.cmd ci --no-audit --no-fund --prefer-offline`, `npm.cmd run typecheck` and `npm.cmd test`. The build, migrations through 004, two seeds and comparisons, preservation probe, three scoring tests and 22 application tests passed. These covered the eight planted descriptions, repeated high-value placement, closure, overrides and expired and reused confirmations without a live model.
+
+Using the README environment and [Production signup](https://twiggy-genie-iota-tawny.vercel.app/signup), `node scripts/inspector.mjs "$env:INSPECTOR_CLI"`, `npm.cmd run test:production -- --output=test-results/phase07-entry` and `node scripts/mohan.mjs` passed. Ten hosted checks passed and two redundant width combinations skipped. Both Inspector identities cancelled early, refused late cancellation and saw matching carts. Revocation returned 401. Both widths completed the 15 steps with orders 95a0e1c6-66da-483f-a90b-03c56e6f2e32 and dbe2c9f8-4da2-4dae-a5fe-e8d653dcfdc4. Each declined ₹2,176 challenge preserved eight D2118 and one order. Repeated the Phase 06 silence, unrelated message and changed quantity checks. Both fresh accounts had zero orders. Production ledger moved from ₹17.246254 to ₹20.296208 of ₹25 including holds.
+
+With the approved fresh EVAL_CAP_INR=10, AICREDITS_BASE_URL and AICREDITS_API_KEY, ran `npm.cmd run eval` from the clean clone. Verified all 40 IDs and original first turns, tool traces, four preview → yes → single-order sequences and charges against token counts. 34/40 passed with zero stored violations, mean 4.75 calls, 1,734.3 ms and ₹0.122621025, total ₹4.904841. The six misses were 5, 8, 16, 26, 30 and 34. The published run remains unchanged. The exit check requires a complete reproducible report with failures included. Entry passed.

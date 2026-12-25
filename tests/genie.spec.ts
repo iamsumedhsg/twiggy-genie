@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
+import { voiceJourney } from "./voice";
 import dishes from "../twiggy_genie_v1/dishes.json" with { type: "json" };
 import places from "../twiggy_genie_v1/restaurants.json" with { type: "json" };
 
@@ -104,6 +105,11 @@ test.beforeAll(async () => {
 test.afterAll(() => {
   provider.close();
 });
+for (const width of [390, 1440])
+  test("voice consent and fallback " + width, async ({ page }) => {
+    test.setTimeout(90000);
+    await voiceJourney(page, width);
+  });
 test("generic meal searches keep restrictions and identify substitutions", async ({ page }) => {
   await page.goto("/signup");
   await page.getByLabel("Email address").fill(randomUUID() + "@example.org");

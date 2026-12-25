@@ -84,7 +84,7 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
         {message}
       </div>
       <fieldset disabled={pending || editing} className="workspace kitchen">
-        <Chat onPrice={setPrice} refresh={refresh} />
+        <Chat onPrice={setPrice} refresh={refresh} pending={preview?.challenge ?? preview?.id} />
         <section className="panel finder">
           <h2>Find a dish</h2>
           <form

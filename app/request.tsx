@@ -7,6 +7,7 @@ export function useRequest() {
   const [pending, setPending] = useState(true);
   useEffect(() => setPending(false), []);
   async function send(action: string, data: object = {}) {
+    if (action === "logout") window.dispatchEvent(new Event("twiggy:logout"));
     setPending(true);
     setMessage("Working…");
     try {

@@ -1,19 +1,26 @@
 "use client";
 import type { Price } from "../../lib/agents/reconcile";
 import { useState, useEffect, useRef } from "react";
+import { useVoice } from "./voice";
 
 type Turn = { price?: Price; id: string; request: string; steps: string[]; text: string; shown?: string };
 export default function Chat({
   refresh,
   onPrice,
+  pending,
 }: {
   onPrice: (p?: Price) => void;
   refresh: () => Promise<void>;
+  pending?: string;
 }) {
   const [rows, setRows] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const log = useRef<HTMLDivElement>(null);
+  const sending = useRef(false);
+  const last = rows.at(-1);
+  const disabled = busy || last?.text === "Working…";
+  const voice = useVoice(disabled, last?.shown === pending ? pending : undefined, last?.text ?? "", submit);
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [rows]);
@@ -37,8 +44,10 @@ export default function Chat({
     );
     return () => clearTimeout(timer);
   }, [rows, busy]);
-  async function submit(request: string) {
-    if (!request || busy || rows.at(-1)?.text === "Working…") return;
+  async function submit(request: string, shown: string | undefined) {
+    if (!request || disabled || sending.current) return;
+    sending.current = true;
+    voice.stop();
     setBusy(true);
     setError("");
     const id = crypto.randomUUID();
@@ -49,7 +58,7 @@ export default function Chat({
       const r = await fetch("/api/genie", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, message: request, shown: rows.at(-1)?.shown }),
+        body: JSON.stringify({ id, message: request, shown }),
       });
       if (!r.ok || !r.body) throw Error();
       const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -73,11 +82,13 @@ export default function Chat({
         }
       }
       if (!finished) throw Error();
+      voice.read(turn.text);
     } catch {
       setError("Check your latest messages and orders before trying again.");
       await history().catch(() => {});
     } finally {
       await refresh();
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -106,18 +117,26 @@ export default function Chat({
         onSubmit={(e) => {
           e.preventDefault();
           const form = e.currentTarget;
-          void submit(String(new FormData(form).get("message")).trim());
+          void submit(String(new FormData(form).get("message")).trim(), last?.shown);
           form.reset();
         }}
       >
         <label>
           Message
-          <textarea name="message" required maxLength={800} rows={2} placeholder="What sounds good today?" />
+          <textarea
+            name="message"
+            required
+            maxLength={800}
+            rows={2}
+            placeholder="What sounds good today?"
+            onInput={voice.stop}
+          />
         </label>
         <div className="actions">
-          <button disabled={busy || rows.at(-1)?.text === "Working…"}>Send message</button>
+          <button disabled={disabled}>Send message</button>
           <a href="/profile?review=limits">Save dietary preferences</a>
         </div>
+        {voice.controls}
       </form>
     </section>
   );
