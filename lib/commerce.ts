@@ -7,39 +7,30 @@ import { dishes, filters, groupMenu, type Dish } from "./menu";
 
 const limit = z.int().positive().nullable().optional();
 const version = z.int().nonnegative();
+export const edit = z.strictObject({
+  id: z.string().regex(/^D\d{4}$/),
+  quantity: z.int().min(0).max(2147483647),
+});
+export const constraints = z.strictObject({
+  spend: limit,
+  minutes: limit,
+  diet: z.enum(diets).optional(),
+  allergens: evalProfile.shape.allergens.optional(),
+});
+export const placement = z.strictObject({
+  confirmation: z.uuid(),
+  accept: z.literal(true),
+  warnings: z.boolean(),
+  challenge: z.uuid().optional(),
+});
 export const command = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("search"), filters }),
+  z.strictObject({ action: z.literal("search"), filters, eligible: z.boolean().optional() }),
   z.strictObject({ action: z.literal("view") }),
-  z.strictObject({
-    action: z.literal("edit"),
-    version,
-    changes: z
-      .array(
-        z.strictObject({
-          id: z.string().regex(/^D\d{4}$/),
-          quantity: z.int().min(0).max(2147483647),
-        }),
-      )
-      .min(1)
-      .max(100),
-  }),
-  z.strictObject({
-    action: z.literal("restrict"),
-    version,
-    spend: limit,
-    minutes: limit,
-    diet: z.enum(diets).optional(),
-    allergens: evalProfile.shape.allergens.optional(),
-  }),
+  z.strictObject({ action: z.literal("edit"), version, changes: z.array(edit).min(1).max(100) }),
+  constraints.extend({ action: z.literal("restrict"), version }),
   z.strictObject({ action: z.literal("preview"), version }),
   z.strictObject({ action: z.literal("decline"), confirmation: z.uuid() }),
-  z.strictObject({
-    action: z.literal("place"),
-    confirmation: z.uuid(),
-    accept: z.literal(true),
-    warnings: z.boolean(),
-    challenge: z.uuid().optional(),
-  }),
+  placement.extend({ action: z.literal("place") }),
   z.strictObject({ action: z.enum(["track", "cancel"]), order: z.uuid() }),
 ]);
 export type Command = z.infer<typeof command>;
@@ -119,7 +110,25 @@ export async function commerce(sql: Sql, owner: string, input: Command, clock = 
     const [p] = await tx<Profile[]>`SELECT city,address,lat,lng,budget,diet,allergens,unsupported
       FROM profiles WHERE owner=${owner} FOR SHARE`;
     if (!p) refuse("profile", "Complete your profile first.");
-    if (c.action === "search") return { menu: groupMenu(await dishes(tx, p, c.filters)) };
+    if (c.action === "search") {
+      const rows = await dishes(tx, p, c.filters);
+      if (!c.eligible) return { menu: groupMenu(rows) };
+      const [current] = await tx<{ rules: Rules }[]>`SELECT rules FROM carts WHERE owner=${owner} FOR SHARE`;
+      const active = current?.rules ?? { diets: [], allergens: [] };
+      return {
+        menu: groupMenu(
+          rows.filter((d) => {
+            try {
+              evaluate(p, active, [{ ...d, quantity: 1 }]);
+              return true;
+            } catch (error) {
+              if (error instanceof Refusal) return false;
+              throw error;
+            }
+          }),
+        ),
+      };
+    }
     if ("order" in c) {
       const [row] = await tx<
         OrderRow[]

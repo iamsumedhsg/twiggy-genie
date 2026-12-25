@@ -7,7 +7,8 @@ export default defineConfig({
   projects: live ? [390, 1440].map(width => ({
     name: String(width), use: { viewport: { width, height: 900 } },
   })) : undefined,
-  testMatch: live ? "production.spec.ts" : "**/!(production).spec.ts",
+  testMatch: live ? ["production.spec.ts","mcp.spec.ts"] : "**/!(production).spec.ts",
+  workers: live ? 2 : 1,
   timeout: live ? 120000 : 30000,
   expect: { timeout: live ? 20000 : 5000 },
   use: {

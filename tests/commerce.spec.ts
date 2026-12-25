@@ -201,6 +201,8 @@ test("commerce rules and atomic consent on disposable PostgreSQL", async () => {
     await denied(edit("D2114"), "diet");
     expect((await view()).cart!.rules.allergens).toContain("dairy");
   } finally {
+    await sql`UPDATE dishes SET price=${raw.find((d) => d.id === "D2114")!.price} WHERE id='D2114'`;
+    await sql`UPDATE restaurants SET is_open=true WHERE id='R085'`;
     await sql.end();
   }
 });

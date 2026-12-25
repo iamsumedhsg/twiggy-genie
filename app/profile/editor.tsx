@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { centres, diets, restrictions, type Profile } from "../../lib/profile";
 import { useRequest } from "../request";
 
@@ -50,9 +50,14 @@ export default function Editor({ profile }: { profile?: Profile }) {
 }
 
 function TokenPanel() {
+  const [endpoint, setEndpoint] = useState("/mcp");
+  useEffect(() => setEndpoint(location.origin + "/mcp"), []);
   const [token, setToken] = useState("");
   const { send, pending, message, setMessage } = useRequest();
   return <section className="panel"><h2>Personal MCP token</h2>
+    <p>Connect a trusted client using Streamable HTTP and bearer authentication.</p>
+    <label>Server URL<input readOnly value={endpoint} onFocus={e => e.target.select()} /></label>
+    <p>Clients can edit your cart and place orders. Refresh Genie to see their changes.</p>
     <p>Keep this private. Revealing creates a token if you have none.</p>
     {token && <p><code>{token}</code></p>}
     <fieldset disabled={pending} className="actions">

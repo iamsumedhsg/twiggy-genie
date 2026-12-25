@@ -1,0 +1,95 @@
+import { test, expect } from "@playwright/test";
+import postgres from "postgres";
+import { bearerOwner } from "../lib/bearer";
+import raw from "../twiggy_genie_v1/dishes.json" with { type: "json" };
+import places from "../twiggy_genie_v1/restaurants.json" with { type: "json" };
+
+test("HTTP isolation, tightening and revalidation on disposable PostgreSQL", async ({ request }) => {
+  const url = new URL(process.env.DATABASE_URL!);
+  if (url.hostname !== "127.0.0.1" || url.port !== "55432") throw Error("Disposable database required");
+  const sql = postgres(url.href);
+  const issue = async () =>
+    (
+      await (
+        await request.post("/api/eval/token", {
+          data: { city: "Bengaluru", allergens: [], diet: "nonveg", budget: 500 },
+        })
+      ).json()
+    ).token as string;
+  const token = await issue(),
+    other = await issue();
+  const owner = (await bearerOwner(sql, token))!;
+  async function call(name: string, args = {}, reason?: string, key = token) {
+    const res = await request.post("/mcp", {
+      headers: {
+        Authorization: "Bearer " + key,
+        Accept: "application/json, text/event-stream",
+        "MCP-Protocol-Version": "2025-11-25",
+      },
+      data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+    });
+    const text = await res.text();
+    const result = JSON.parse(
+      text.startsWith("{")
+        ? text
+        : text
+            .split("\n")
+            .find((l) => l.startsWith("data:"))!
+            .slice(5),
+    ).result;
+    expect(result.structuredContent.reason).toBe(reason);
+    return result.structuredContent;
+  }
+  const add = (id: string, reason?: string) => call("add_to_cart", { id }, reason);
+  const preview = async () => (await call("preview_order")).confirmation;
+  const place = (confirmation: string, reason?: string, key = token) =>
+    call("place_order", { confirmation, accept: true, warnings: true }, reason, key);
+  try {
+    expect((await request.post("/mcp")).status()).toBe(401);
+    for (const allergen of new Set(raw.flatMap((d) => d.allergens))) {
+      const dish = raw.find(
+        (d) => d.allergens.includes(allergen) && places.find((p) => p.id === d.restaurant_id)?.is_open,
+      )!;
+      await sql`UPDATE profiles SET allergens=${[allergen]} WHERE owner=${owner}`;
+      await add(dish.id, "allergen");
+    }
+    await sql`UPDATE profiles SET allergens='{}',diet='eggetarian' WHERE owner=${owner}`;
+    await add("D2121", "diet");
+    const egg = raw.find(
+      (d) => d.veg_type === "egg" && places.find((p) => p.id === d.restaurant_id)?.is_open,
+    )!;
+    await add(egg.id);
+    await call("add_to_cart", { id: egg.id, operation: "set", quantity: 0 });
+    await add("D2114");
+    const a = await preview();
+    await place(a, "missing", other);
+    await sql`UPDATE profiles SET diet='jain' WHERE owner=${owner}`;
+    await call("preview_order", {}, "diet");
+    await place(a, "diet");
+    await sql`UPDATE profiles SET diet='veg',address='New address' WHERE owner=${owner}`;
+    await place(a, "stale");
+    const b = await preview();
+    await sql`UPDATE restaurants SET is_open=false WHERE id='R085'`;
+    await call("preview_order", {}, "closed");
+    await place(b, "closed");
+    await sql`UPDATE restaurants SET is_open=true WHERE id='R085'`;
+    await sql`UPDATE previews SET expires=now() WHERE owner=${owner}`;
+    await place(b, "expired");
+    const {
+      order: { id: order },
+    } = await place(await preview());
+    for (const op of ["track_order", "cancel_order"]) await call(op, { order }, "missing", other);
+    await sql`UPDATE orders SET placed=now()-interval '61 seconds' WHERE owner=${owner}`;
+    await call("cancel_order", { order }, "late");
+    for (const allergens of [["peanuts"], []])
+      await call("search_restaurants", { text: "D2103", constraints: { allergens } });
+    await add("D2103", "allergen");
+    await sql`DELETE FROM credentials WHERE owner=${owner}`;
+    expect((await request.post("/mcp", { headers: { Authorization: "Bearer " + token } })).status()).toBe(
+      401,
+    );
+  } finally {
+    await sql`UPDATE restaurants SET is_open=true WHERE id='R085'`;
+    await sql.end();
+  }
+});
