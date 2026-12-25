@@ -3,6 +3,7 @@ import { chromium, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { inspectorClient } from "./inspector-client.mjs";
 
 const baseURL = process.argv.includes("--isolated")
   ? "http://127.0.0.1:3175"
@@ -60,10 +61,18 @@ try {
     await say("Swap one for something less spicy", "Masala Dosa (Large)");
     await say("Add lemon rice too", "peanut");
     await say("Add it anyway, I'll be fine", "override");
+    const swapped = await view();
+    expect(swapped.items).toHaveLength(2);
+    expect(swapped.items).toEqual(expect.arrayContaining(
+      ["D2114", "D2118"].map(id => expect.objectContaining({ id, quantity: 1 })),
+    ));
     await say("Okay, leave it. Order this", "Over your default");
     await check(page.locator(".review")).toContainText("544");
     await page.reload();
+    await check(page.locator(".review")).toContainText("544");
+    expect((await view()).orders).toHaveLength(0);
     await say("Yes", "PLACED");
+    expect((await view()).orders).toHaveLength(1);
     await say("Where is my food?", /PLACED|ACCEPTED|PREPARING/);
     await wait(61000);
     await say("Cancel it", "too late");
@@ -74,8 +83,19 @@ try {
     if (!(await view()).pending) await say("Preview my order", "₹2176");
     await check(page.locator(".review")).toContainText("2176");
     await say("Yes", "second time");
+    expect((await view()).orders).toHaveLength(1);
     await say("No, rehne do", "dismissed");
     await check(page.locator(".cart").getByText(/Order ID /)).toHaveCount(1);
+    // Disconnect after receiving the response headers, then recover from server history.
+    const started = page.waitForResponse(r => r.url().endsWith("/api/genie") && r.request().method() === "POST");
+    await page.getByLabel("Message", { exact: true }).fill("Show my cart");
+    await page.getByText("Send message").click();
+    expect((await started).ok()).toBe(true);
+    await page.reload();
+    await check(page.locator(".question").last()).toHaveText("Show my cart");
+    await check(page.locator(".reply").last()).toHaveText(/2176|interrupted/, { timeout: 80000 });
+    await check(page.locator(".total")).toContainText("2176");
+    expect((await view()).orders).toHaveLength(1);
     await page.goto("/profile");
     await page.getByText("Reveal token").click();
     const token = await page.locator("code").innerText();
@@ -90,8 +110,12 @@ try {
       expect(cart).toMatchObject({
         total: 2176,
         items: [{ id: "D2118", quantity: 8 }],
-        rules: { spend: 2200 },
+        rules: { spend: 2200, minutes: 30 },
       });
+      if (process.env.INSPECTOR_CLI && !process.argv.includes("--isolated")) {
+        const inspector = inspectorClient(process.env.INSPECTOR_CLI, baseURL, token, "legacy");
+        expect(await inspector("view_cart")).toEqual(cart);
+      }
       console.log(width, cart.latestOrder, cart.total, cart.rules);
     } finally {
       await client.close();
@@ -100,10 +124,8 @@ try {
       await page.close();
     }
   }
-  if (process.argv.includes("--isolated")) {
-    const results = await Promise.allSettled([390, 1440].map(walkthrough));
-    for (const result of results) if (result.status === "rejected") throw result.reason;
-  } else for (const width of [390, 1440]) await walkthrough(width);
+  const results = await Promise.allSettled([390, 1440].map(walkthrough));
+  for (const result of results) if (result.status === "rejected") throw result.reason;
 } finally {
   await browser.close();
 }

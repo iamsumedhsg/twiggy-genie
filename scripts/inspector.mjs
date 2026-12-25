@@ -1,13 +1,11 @@
 // Run explicitly against Production with a locally installed Inspector 2.13 CLI entry.
 import { chromium, expect } from "@playwright/test";
-import { spawn } from "node:child_process";
-import { pathToFileURL } from "node:url";
+import { inspectorClient } from "./inspector-client.mjs";
 import { randomUUID } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
 import assert from "node:assert/strict";
 
 const baseURL = "https://twiggy-genie-iota-tawny.vercel.app";
-const entry = pathToFileURL(process.argv[2]).href;
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
 const page = await browser.newPage({ baseURL });
 const profile = { city: "Bengaluru", diet: "veg", allergens: ["peanut"], budget: 500 };
@@ -31,59 +29,7 @@ async function journey(personal) {
     await page.goto("/genie");
   } else token = (await (await page.request.post("/api/eval/token", { data: profile })).json()).token;
   assert.ok(token);
-  async function inspector(name, args = {}) {
-    // Send the bearer over stdin. Keep it out of command lines, traces and transcripts.
-    const code = `let data=""; for await(const chunk of process.stdin)data+=chunk;
-      process.argv=["node",process.env.CLI,...JSON.parse(data)];
-      const {runCli,handleError}=await import(process.env.CLI);
-      await runCli(process.argv).then(()=>process.exit(0)).catch(handleError);`;
-    const child = spawn(process.execPath, ["--input-type=module", "-e", code], {
-      env: { ...process.env, CLI: entry },
-      timeout: 60000,
-    });
-    let out = "",
-      err = "";
-    child.stdout.on("data", (s) => (out += s));
-    child.stderr.on("data", (s) => (err += s));
-    child.stdin.end(
-      JSON.stringify([
-        baseURL + "/mcp",
-        "--protocol-era",
-        era,
-        "--header",
-        "Authorization: Bearer " + token,
-        "--method",
-        name ? "tools/call" : "tools/list",
-        ...(name ? ["--tool-name", name, "--tool-args-json", JSON.stringify(args)] : []),
-      ]),
-    );
-    const exit = await new Promise((resolve) => child.once("close", (code, signal) => resolve(signal ?? code)));
-    let result;
-    try {
-      result = JSON.parse(out);
-    } catch {
-      if (/401|Unauthorized/.test(err + out)) throw Error("401");
-      throw Error(
-        "Inspector " +
-          (name ?? "list") +
-          " failed (" + exit + "). " +
-          (err + out).replaceAll(token, "[redacted]").slice(0, 250),
-      );
-    }
-    if (!name) {
-      const names = (result.tools ?? result).map((t) => t.name);
-      assert.equal(names.length, 8);
-      log("tools/list", names.join(","));
-      return;
-    }
-    const r = result.structuredContent ?? JSON.parse(result.content[0].text);
-    log(
-      name,
-      r.order?.id ?? r.confirmation ?? args.order ?? args.id ?? "",
-      r.reason ?? r.order?.status ?? r.total ?? "ok",
-    );
-    return r;
-  }
+  const inspector = inspectorClient(process.argv[2], baseURL, token, era, log);
   await inspector();
   await inspector("search_restaurants", { text: "D2114" });
   await inspector("get_menu", { restaurant: "R085" });
@@ -91,8 +37,7 @@ async function journey(personal) {
     await inspector("add_to_cart", { id: "D2114", quantity: 2, operation: "set" });
     assert.equal((await inspector("view_cart")).total, 544);
     if (personal) {
-      await page.reload();
-      await expect(page.getByLabel("Quantity")).toHaveValue("2");
+      await expect(page.getByLabel("Quantity")).toHaveValue("2", { timeout: 15000 });
       await expect(page.locator(".total")).toContainText("544");
     }
     const { confirmation } = await inspector("preview_order");
