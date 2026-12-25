@@ -38,6 +38,9 @@ const describe = (d: Dish) =>
   d.spice_level;
 const lines = (c: Pick<Cart, "items" | "total">) =>
   c.items.map((i) => i.quantity + " × " + i.name).join(", ") + " · ₹" + c.total;
+const parseCount = (count: string) =>
+  Number(count) ||
+  ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(count);
 const yes = /^(yes|haan|ha|ji haan|yes please|confirm|yes confirm|haan ji)[.! ]*$/i;
 const no = /^(no|nope|nahi|cancel|rehne do|decline)(,? rehne do)?[.! ]*$/i;
 
@@ -228,6 +231,25 @@ export async function respond(
       if (!explicit(proposed.text) || /^(something )?spicy$/i.test(proposed.text!)) delete proposed.text;
     }
     if (milder && !explicit(a.source) && cart.items.length === 1) a.source = null;
+    // "Make it two" can describe an addition when the selected suggestion
+    // isn't a cart line yet. Resolve only an unambiguous, explicit instruction.
+    const addition =
+      /^(?:please )?add (?:it|this|that)(?:,? (?:and )?make it (one|two|three|four|five|six|seven|eight|nine|ten|\d+))?[.! ]*$/i.exec(
+        message,
+      );
+    if (
+      addition &&
+      !cart.items.length &&
+      previous.selected?.length === 1 &&
+      ["add", "set", "clarify"].includes(a.action)
+    ) {
+      const count = addition[1]?.toLowerCase();
+      const quantity = count ? parseCount(count) : 1;
+      if (quantity < 1 || quantity > 1000 || (a.quantity !== null && a.quantity !== quantity))
+        return "What quantity would you like?" + save;
+      a.action = "add";
+      a.quantity = quantity;
+    }
     if (a.action === "add" && /\badd (it|this|that)\b/i.test(message)) {
       if (previous.selected?.length !== 1) return choose + save;
       proposed.text = previous.selected[0];
@@ -275,10 +297,7 @@ export async function respond(
           /\b(?:make it|set (?:it )?to|add|order|swap|liye)\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/i,
         )?.[1]
         ?.toLowerCase();
-      const stated =
-        count &&
-        (Number(count) ||
-          ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(count));
+      const stated = count && parseCount(count);
       if (
         (stated && stated !== quantity) ||
         (!stated && quantity > 1 && !message.match(new RegExp("\\b" + quantity + "\\b")))

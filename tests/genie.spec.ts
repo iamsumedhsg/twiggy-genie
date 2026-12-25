@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 const original = "Order something spicy under 300 that arrives in 30 minutes";
 const fixtures: Record<string, Record<string, unknown>> = {
   [original]: { action: "suggest", filters: { minSpice: 4, maxPrice: 300 } },
-  "Add it, and make it two": { action: "add", quantity: 2 },
+  "Add it, and make it two": { action: "set", quantity: 2 },
   "Haan, 600 tak theek hai": { action: "limits", hinglish: true },
   "Swap one for something less spicy": { action: "swap" },
   "Make it three": { action: "set", quantity: 3 },
