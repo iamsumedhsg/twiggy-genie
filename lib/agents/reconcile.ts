@@ -88,6 +88,13 @@ export function reconcile(message: string, rules: Rules, r?: Extraction, failed 
   if (safe.unsupported) question = "diet";
   if (r) {
     const exact = (e: string) => message.includes(clean(e));
+    // A bare amount is grounded only when the entire turn explicitly sets that
+    // limit. The full message independently supplies the unit and comparison.
+    const change =
+      /^(?:raise|increase|change|set) (?:my |the )?(?:spending |spend )?(?:limit|budget|cap) to (₹?[\d,]+)[.! ]*$/i.exec(
+        message,
+      );
+    const bare = change && r.spend.evidence && clean(r.spend.evidence) === change[1];
     const s = r.spend,
       t = r.minutes;
     if (
@@ -96,7 +103,10 @@ export function reconcile(message: string, rules: Rules, r?: Extraction, failed 
         !exact(s.evidence!) ||
         s.value !== price.value ||
         s.comparison !== price.comparison ||
-        !amounts(clean(s.evidence!)).totals.some((p) => p.value === s.value && p.comparison === s.comparison))
+        (!bare &&
+          !amounts(clean(s.evidence!)).totals.some(
+            (p) => p.value === s.value && p.comparison === s.comparison,
+          )))
     )
       problem = "Check the spending limit and try again.";
     if (

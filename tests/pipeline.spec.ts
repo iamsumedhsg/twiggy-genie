@@ -76,6 +76,15 @@ test("price wording and scope", () => {
     expect(reconcile(phrase, rules, empty).changes.spend).toBeUndefined();
   expect(reconcile("up to 600", rules, undefined, true).changes).toEqual({});
   expect(reconcile("under 250", rules, undefined, true).changes.spend).toBe(249);
+  const bare = { ...empty, spend: { value: 2200, evidence: "2200", comparison: "lte" as const } };
+  expect(reconcile("Raise my spending limit to 2200", rules, bare).changes.spend).toBe(2200);
+  expect(reconcile("Add D2200", rules, bare).changes.spend).toBeUndefined();
+  expect(
+    reconcile("Raise my spending limit to 2200", rules, {
+      ...bare,
+      spend: { ...bare.spend, comparison: "lt" },
+    }).changes.spend,
+  ).toBeUndefined();
   const forged = reconcile("600 tak", rules, {
     ...empty,
     spend: { value: 600, evidence: "up to 600", comparison: "lte" },
