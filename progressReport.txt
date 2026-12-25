@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phases 01 through 04 accepted. Production runs Phase 04 code 87bd2e2 at https://twiggy-genie-iota-tawny.vercel.app/signup with Streamable HTTP at /mcp.
+Phases 01 through 04 accepted. Phase 05 is open on phase/05-genie, locally verified at 648d763. Production remains on Phase 04 code 87bd2e2 at https://twiggy-genie-iota-tawny.vercel.app/signup.
 
 Frontend progress
-Profile displays the MCP endpoint and personal token controls. Refresh Genie to see the same cart, consent, tracking and cancellation as external clients. Manual checkout remains available. Genie chat remains disabled.
+Phase 05 adds streaming chat, saved turns, tool activity, live cart sync and profile review. Production still offers manual checkout and MCP.
 
 Verification and blockers
-Eleven local tests, ten live checks and Inspector passed. No Phase 04 blocker.
+Phase 04 entry passed locally and live. All 13 Phase 05 local tests passed with a streaming fixture. Owner will configure AICredits. Real model and Production checks remain pending.
 
 Next session
-Start Phase 05 on phase/05-genie from accepted main in a separate session. Repeat Phase 04 checks before starting streaming Genie.
+Resume phase/05-genie with provider configuration. Follow the Phase 05 plan for live acceptance before merging. Main remains at 0b1c573.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -72,3 +72,15 @@ Changes: Created phase/04-mcp from 1378efe. Added eight typed bearer tools, pers
 Checks: Phase 03 passed locally and live. Both SDK protocols negotiated before mutations. Corrected output schemas after Inspector rejected late refusals. Eleven local and ten live tests passed. Inspector Web and Genie showed the same two D2114 at ₹544. CLI checks passed for both token types, early and late cancellation, HTTP 401 and rejected discovery after revocation.
 Blockers: None. Test identities and simulated orders remain in Neon. Keep destructive checks on disposable PostgreSQL.
 Next: Retain phase/04-mcp at handoff. Start Phase 05 separately after repeating Phase 04 checks.
+
+2026-12-25 | Test commands
+Changes: Added local and Production npm scripts, documented them and defaulted Windows to Edge. The disposable harness forces local mode.
+Checks: npm test passed the build, both seed checks and all 11 local tests even with TWIGGY_LIVE_SMOKE=1 inherited. npm run test:production -- --list discovered the hosted specs at both widths without running them.
+Blockers: None.
+Next: Phase 05 remains pending in a separate session.
+
+2026-12-25 | Phase 05 local implementation
+Changes: Created phase/05-genie from 0b1c573. Included approved test command edits. Added server-side classification, shared spending ledger, saved conversation and confirmation state, atomic swaps, streamed tool activity, live cart refresh, dietary review and a separate live Mohan script. Added ignored local configuration and a tracked blank example.
+Checks: Phase 04 passed 11 local tests, 10 live checks and Inspector with personal and eval tokens. Corrected a manual checkout race and ambiguous selectors. Locked install, typecheck, build, migration, both seeds and all 13 local tests passed at 648d763. Both browser widths used real PostgreSQL and MCP with fixture model output.
+Blockers: Provider configuration and live language, billing and acceptance checks pending. No Phase 05 Production changes. Owner requested holding the merge.
+Next: Resume this branch, verify with AICredits, migrate and deploy, repeat hosted checks and capture the Mohan and Inspector evidence before acceptance.
