@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-[Create an account](https://twiggy-genie-iota-tawny.vercel.app/signup), save a profile and open Genie for manual checkout. Production is on Phase 04. This branch adds streaming chat and live cart updates.
+[Create an account](https://twiggy-genie-iota-tawny.vercel.app/signup), save a profile and open Genie. Ask for a dish in English or Hinglish, follow the tool activity and review the live cart before confirming. Manual checkout is also available.
 
 ## Connect an MCP client
 
@@ -47,4 +47,6 @@ Use Node 24 with an explicitly approved allowance. Set `AICREDITS_BASE_URL` and 
 - Set `PIPELINE_EVAL_INR`. Run `node --env-file=.env scripts/pipeline-eval.mjs --live probe` first. Check both responses before running `node --env-file=.env scripts/pipeline-eval.mjs --live`. The journal in `temp/pipeline.jsonl` includes holds and prevents repeated attempts. Preserve it when starting a new evaluation. Run `node scripts/pipeline-eval.mjs` for offline scoring. Action labels cover selected requests with clear action expectations. The server handles consent separately.
 - After building, set `MOHAN_CAP_INR` for one run of `node --env-file=.env scripts/test-database.mjs --live-mohan`. This starts a disposable database and a loopback production build on port 3175. Each run starts a new ledger. Deduct all previous charges and holds before assigning another cap. The runner checks the personal token with the SDK. Hosted Inspector verification is separate.
 
-The local chat specs use a streaming fixture on port 3176 and real MCP and PostgreSQL. They exercise the ordering logic independently of language recognition. After deploying the configured Phase 05 revision, run `node scripts/mohan.mjs` for the paid English and Hinglish walkthrough at both widths. It creates simulated orders, waits for preparation and compares the final cart through the SDK. Repeat the external cart check with Inspector as described in the phase plan.
+The local chat specs use a streaming fixture on port 3176 and real MCP and PostgreSQL. They exercise the ordering logic independently of language recognition.
+
+For hosted acceptance, set `BROWSER_CHANNEL=msedge` on Windows and point `INSPECTOR_CLI` at the absolute path to `clients/cli/build/index.js` inside the installed Inspector 2.13.0 package. Run `node scripts/inspector.mjs "$env:INSPECTOR_CLI"` in PowerShell to check both token types and live cart updates. With an approved Production allowance, run `node scripts/mohan.mjs` for the paid English and Hinglish walkthrough at both widths. It creates simulated orders, waits for preparation, reloads during a turn and compares the final cart through the SDK and Inspector. Without `INSPECTOR_CLI` the Mohan runner checks only the SDK.

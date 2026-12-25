@@ -2,6 +2,8 @@
 
 Scope follows R5–R6 and §§6–8 of the [PRD](../PRD.md).
 
+See [Production verification](#2026-12-25-production-verification) for the latest handoff.
+
 ## Entry
 
 Rerun the exit checks in [Authenticated remote MCP](04-mcp.md) and record the evidence before starting.
@@ -73,3 +75,35 @@ At 375570d typecheck, build and all 21 offline tests passed in the same harness 
 Final app build e3e03e8 passed typecheck and npm.cmd test (21 passed). The isolated browser launcher initially raced Next startup and stopped before any provider call (₹0). Harness-only 0bd9716 now polls /signup for readiness. Node syntax check passed.
 
 Final isolated run passed on e3e03e8 with harness 0bd9716. At 390 and 1440 px, /signup → vegetarian Bengaluru profile, peanut allergy and ₹500 budget → /genie suggested D2114 at ₹272. The persisted rule was 299 and 30 minutes. After reload, adding two was blocked at ₹544 with no items or orders. “Haan, 600 tak theek hai” added exactly two D2114. Swapping one for D2118 retained ₹544. Lemon rice and override refused. Both previews showed the warning and a separate yes placed once. The 390 order was 1b37c34c-9561-4a5f-b4ac-36897b32bd74 and 1440 was a11f6655-157a-4e89-9461-948fb8412cf5. Both tracked, refused late cancellation and displayed two dessert results. The ₹600 cap blocked eight D2118 until the ₹2,200 raise. After an explicit preview the first yes prompted a challenge. Decline left one order per account and SDK view_cart showed eight D2118, ₹2,176, 30 minutes and ₹2,200. Both test tokens revoked. Final run ₹2.338894. Total across evaluation and walkthroughs ₹14.078516 including conservative holds, within ₹25. These are rate-based ledger estimates. Production acceptance remains open.
+
+### 2026-12-25 Production verification
+
+Resumed phase/05-genie at f5fe3f2, descended from 0b1c573 on main and phase/04-mcp. Used Node 24, npm 11 and Edge on Windows. Repeated the locked install, typecheck and npm.cmd test as above. The build, disposable migrations through 004, double seed, comparisons, preservation probe and 21 tests passed. Exported Phase 04 tests as above under .next/recheck04 and ran the live Playwright command against the previous deployment. Ten passed with two redundant width combinations skipped. Repeated the Inspector CLI command with both token types. Early cancellations succeeded, b5d36db6-954a-4a3a-b996-29150465ebed and 159cb69f-61f6-4127-9b11-0dab79aaa063 reached PREPARING and refused cancellation. Revocation returned HTTP 401 and blocked Inspector discovery.
+
+The owner approved the local key, current rates and a new cumulative ₹25 Production cap. Configured the nine AICREDITS variables in .env.example as Vercel Production secrets via `vercel env add <name> --environment production --sensitive --yes` with stdin. Used the active /v1/models rates per million tokens, Nano 19.52048532 input and 122.00303325 output, Mini 73.20181995 input and 439.2109197 output. Retained DATABASE_URL and TOKEN_KEY. Ran `npm.cmd run db:migrate` and `npm.cmd run db:check` successfully against Neon without reseeding. Used `vercel deploy --prod --yes` on the same project. Kept local benchmark files out of deployments.
+
+Run from [Production signup](https://twiggy-genie-iota-tawny.vercel.app/signup). In PowerShell set BROWSER_CHANNEL to msedge and INSPECTOR_CLI to the Inspector 2.13.0 CLI path as described in README. Run `npm.cmd run test:production -- --output=test-results/phase05-live`, `node scripts/inspector.mjs "$env:INSPECTOR_CLI"` and, within the approved allowance, `node scripts/mohan.mjs`. These leave synthetic accounts and simulated orders on Neon.
+
+At e418719 (Ju2b939cftLZK1WMNcfAYkMLX8ix), ten hosted checks and Inspector passed. The 390 px walkthrough completed including the interrupted cart read and Inspector with order 28c7f9f9-d31e-4669-8c6a-43abc33877dc. At 1440 px order ba5a5f25-dfb5-421e-a438-63236c3a5203 tracked but dessert discovery incorrectly suggested Medu Vada. A separate probe initially omitted profile fields and timed out. Repeating with the full profile returned a restaurant list for “Show my cart”. Raw provider arguments were not recorded. Added fixtures for a spurious restaurant name, spice filter and list action. Bare dessert searches now use only the requested cuisine with server rules. Explicit cart reads use the verified cart. The Production ledger at this point held ₹2.673281.
+
+#### Passing release 463460d
+
+Repeated `npm.cmd run typecheck` and `npm.cmd test`. Production build, migrations, both seed comparisons, preservation and 21 tests passed including the new fixtures at both widths. Deployed GfDXv8dX2Bzy3tnmVmoDTdZukmpq to the same URL. Repeated the commands above with output test-results/phase05-release. Ten hosted tests passed in 54.4 seconds. Two redundant width combinations skipped. Both protocols and both token types passed Inspector. Personal add_to_cart appeared without a reload as two D2114 for ₹544. Orders a8b87b28-e35f-465a-a8b9-02ac3347fe4c and 5206f0a2-1eb4-4dc8-8ede-7f935bd56d17 cancelled early. Orders f2b8a6ad-71b0-421f-856d-03fbc84e7ee0 and f6a82e44-9cd4-47be-a75b-934b82c0c063 reached PREPARING and refused cancellation. Personal revocation returned 401 and blocked discovery.
+
+Additional Edge probe at both widths used the same profile. One preview attempt returned the interruption message during concurrent testing. The cause was not established. Repeated in fresh accounts. Manually search and add D2114, say “Preview my order”, wait five seconds, then “Show my cart” and “Yes”. Preview and cart showed ₹272, yes required a fresh preview. Preview again, update quantity to two, then say “Yes”. Total ₹544, fresh preview required. The account commerce view showed zero orders after each check.
+
+#### Redacted hosted Mohan transcript
+
+Observed at both 390 and 1440 px with the exact messages in scripts/mohan.mjs and the configured AICredits models.
+
+| Step | Action and observed outcome |
+|---|---|
+| 1–2 | /signup → Bengaluru vegetarian, peanut allergy, ₹500 budget → /genie. Empty. Spicy under ₹300 within 30 minutes returned D2114 at ₹272, spice 4, 20 minutes. Rules 299 and 30. |
+| 3–5 | Reload, add two. ₹544 blocked, empty cart. “Haan, 600 tak theek hai” → “Ho gaya!” with two D2114. Milder swap left one D2114 and one D2118 for ₹544. |
+| 6–8 | Lemon rice refused for peanut, safe swap offered. Override refused. “Okay, leave it. Order this” showed both items, ₹544, Bengaluru city centre, 20 minutes and the ₹500 warning. Reload retained the preview with zero orders. |
+| 9–11 | Yes placed once and emptied each cart. 390 order 56210cbe-3235-4ebf-8cb6-55018e997837 and 1440 order dcb14046-d104-4ce9-ae03-1fcc36e52cbc tracked PLACED. After 61 seconds preparation prevented cancellation. |
+| 12 | Green Cafe 103 D2563 ₹223 and Dosa Junction 7 D0166 ₹186 appeared together. |
+| 13–14 | Eight large dosas exceeded ₹600. Explicit increase to ₹2,200 added eight D2118. “Preview my order” displayed ₹2,176 and the warning. First yes requested a second confirmation. “No, rehne do” dismissed it. One order remained. |
+| 15 | Reload during a cart read recovered ₹2,176 and one order. SDK and personal Inspector view_cart agreed on eight D2118, ₹2,176, 30 minutes and ₹2,200. Both tokens revoked. |
+
+All Phase 05 gates passed. The Production genie_spend ledger reported 6,845,580 micros (₹6.845580 including holds) against the cumulative ₹25 cap. This is an application estimate. Check remaining credit before future paid runs. Keep phase/05-genie at the evidence commit and start Phase 06 in a separate session.

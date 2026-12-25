@@ -1,6 +1,6 @@
 # Genie AI pipeline
 
-**Phase 05 · Proposed · [Implementation plan](plan.md)**
+**Phase 05 · Verified · [Implementation plan](plan.md)**
 
 ## Goal
 
@@ -45,4 +45,4 @@ Use Mohan's Bengaluru vegetarian profile with a peanut allergy and ₹500 defaul
 
 ## Completion
 
-Run offline regression tests with no paid calls. Verify both configured models separately against isolated data and complete the [Phase 05 walkthrough](../../implementation-plans/05-genie.md) at 390 and 1440 px. Keep the existing benchmark separate from application tests. Production acceptance and the merge remain pending until the required live checks pass.
+Offline regression tests, isolated model verification and the [Phase 05 walkthrough](../../implementation-plans/05-genie.md#2026-12-25-production-verification) passed at 390 and 1440 px. Keep the existing benchmark separate from application tests.

@@ -1,6 +1,6 @@
 # Phase 05 implementation plan for the Genie AI pipeline
 
-**2026-12-25** · Implemented locally on `phase/05-genie`. See [verification and remaining acceptance work](../../implementation-plans/05-genie.md#2026-12-25-pipeline-verification-on-phase05-genie). The owner requested a local handoff pending Production configuration.
+**2026-12-25** · Accepted on `phase/05-genie`. See [Production verification](../../implementation-plans/05-genie.md#2026-12-25-production-verification).
 
 ## Session checklist
 
@@ -9,7 +9,7 @@
 - [x] Establish the offline baseline with `npm.cmd ci --no-audit --no-fund --prefer-offline`, `npm.cmd run typecheck` and `npm.cmd test`. Use the disposable database harness. The workspace's `.env.local` was configured for Production Neon.
 - [x] In `tests/genie.spec.ts`, reproduce the missed cap with a natural-language request and a fixture returning time plus a search-only price. Assert `view_cart` has spend 299 and minutes 30 before the follow-up. Capture the failure, then add the null-to-omitted adapter regression. No paid calls are needed for these steps.
 - [x] Implement sections 1–4 in order, verifying each against [acceptance cases](spec.md#acceptance-cases). Keep model configuration, deterministic validation and authenticated tool dispatch separate.
-- [ ] Complete section 5. Record the tested SHA, commands, outcomes, remaining blockers and next step in the Phase 05 plan, tracker and progress report. Retain the branch and follow the tracker's acceptance procedure.
+- [x] Complete section 5. Record the tested SHA, commands, outcomes, remaining blockers and next step in the Phase 05 plan, tracker and progress report. Retain the branch and follow the tracker's acceptance procedure.
 
 ## Files to work in
 

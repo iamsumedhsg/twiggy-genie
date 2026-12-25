@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phases 01 through 04 accepted. Phase 05 is open on phase/05-genie, offline suite verified at e3e03e8. Production remains on Phase 04 code 87bd2e2 at https://twiggy-genie-iota-tawny.vercel.app/signup.
+Phases 01 through 05 accepted. Production runs 463460d from phase/05-genie at https://twiggy-genie-iota-tawny.vercel.app/signup.
 
 Frontend progress
-Phase 05 shows the verified order limit in the cart and chat. The original amount and comparison survive reloads. Production still offers manual checkout and MCP.
+Streaming chat, live cart updates, persistent limits and separate order confirmations are live alongside manual checkout and MCP.
 
 Verification and blockers
-Phase 04 entry passed locally and live. All 21 offline tests passed, including the missed ₹299 cap, separate consent and independent role failures. The owner requested a local handoff pending Production configuration.
+21 local tests and 10 hosted checks passed. Both hosted Mohan walkthroughs and Inspector passed. No outstanding Phase 05 blocker. Production held or spent an estimated ₹6.845580 of its ₹25 cumulative cap.
 
 Next session
-Resume phase/05-genie. See implementation-plans/05-genie.md for model evaluation and remaining checks. Keep main at 0b1c573 until hosted acceptance. Do not reuse the session's ₹25 approval.
+Start phase/06-delivery from accepted main in a separate session. Repeat Phase 05 exit checks and confirm available allowance before paid runs. The Production ledger persists across deployments.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -96,3 +96,9 @@ Changes: Resumed phase/05-genie. Split strict action and restriction calls, rese
 Checks: Reproduced both missing-cap failures. Phase 04 hosted tests and Inspector passed on the matching version. At e3e03e8 typecheck, build and 21 offline tests passed. With runner 0bd9716 both isolated real-model widths completed the ₹299 block, ₹600 recovery, warning, placement and ₹2,176 decline. Held or spent ₹14.078516 of ₹25 including development attempts. See implementation-plans/05-genie.md for commands and failures.
 Blockers: One extraction evaluation call was unverified and some model proposals were inaccurate. Production has no model settings. Owner requested no deployment or merge pending configuration.
 Next: Resume this branch for hosted acceptance with a new allowance and configured dual models. Repeat the hosted walkthrough and Inspector checks. Keep main at 0b1c573.
+
+2026-12-25 | Phase 05 Production acceptance
+Changes: Resumed phase/05-genie, configured the approved Vercel model settings, migrated Neon and deployed. Added Inspector parity and interrupted-turn checks. Fixed missed dessert results and misclassified cart reads uncovered on the first release.
+Checks: Repeated predecessor checks. At 463460d typecheck, build, disposable database checks, 21 local tests, 10 hosted tests, both Inspector identities and both 15-step Mohan runs passed. Verified silence, unrelated replies and changed carts created zero orders. See implementation-plans/05-genie.md for the transcript and deployment.
+Blockers: None outstanding. One additional preview probe returned an interruption. A fresh run passed. Production ledger including holds was ₹6.845580 of ₹25.
+Next: Retain phase/05-genie at handoff and begin Phase 06 in a separate session.
