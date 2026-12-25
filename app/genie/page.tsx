@@ -1,6 +1,12 @@
+import { redirect } from "next/navigation";
+import { currentUser } from "../../lib/session";
+import { database } from "../../lib/db";
 import { Fixture } from "../fixture";
 
-export default function Genie() {
+export default async function Genie() {
+  const owner = await currentUser();
+  if (!owner) redirect("/login");
+  if (!(await database()`SELECT 1 FROM profiles WHERE owner = ${owner}`).length) redirect("/profile");
   return <><h1>Genie kitchen</h1>
     <div className="workspace"><section className="panel" aria-labelledby="chat">
       <h2 id="chat">Chat with Genie</h2>

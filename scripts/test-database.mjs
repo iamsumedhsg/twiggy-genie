@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomBytes } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,6 +35,12 @@ try {
   const [probe] = await sql`SELECT * FROM state_probe`;
   assert.deepEqual(probe, { dish_id: "D0001", marker: "retained" });
   console.log("Both seeds match all source rows. Referencing state survived.");
+  if (process.argv.includes("--accounts")) {
+    execFileSync(process.execPath, ["node_modules/@playwright/test/cli.js", "test"], {
+      env: { ...process.env, DATABASE_URL: url, TOKEN_KEY: randomBytes(32).toString("hex") },
+      stdio: "inherit",
+    });
+  }
 } finally {
   await sql.end();
   await cluster.stop();

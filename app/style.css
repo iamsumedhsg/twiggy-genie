@@ -40,3 +40,10 @@ button:disabled { background: #e0e5db; color: #526050; }
   .workspace { grid-template-columns: 1fr; }
   .bar { align-items: flex-start; flex-direction: column; }
 }
+.account select { display: block; width: 100%; margin: 5px 0 16px; }
+.account .panel + .panel { margin-top: 20px; }
+.account input[type=checkbox] { display: inline; width: auto; }
+.account p, output { overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+button:enabled { cursor: pointer; }
+[role=alert] { color: #923713; font-weight: 600; }

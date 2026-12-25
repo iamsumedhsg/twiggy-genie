@@ -1,0 +1,31 @@
+"use client";
+import { useState } from "react";
+
+export function useRequest() {
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  async function send(action: string, data: object = {}) {
+    setPending(true);
+    setMessage("Working…");
+    try {
+      const response = await fetch("/api/account/" + action, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+      });
+      const result = await response.json();
+      if (result.to) window.location.replace(result.to);
+      setMessage(result.error ?? result.message ?? "");
+      if (response.ok) return result;
+    } catch {
+      setMessage("Could not connect. Try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+  return { send, pending, message, setMessage };
+}
+
+export function Logout() {
+  const { send, pending, message } = useRequest();
+  return <div><button disabled={pending} onClick={() => send("logout")}>Log out</button>
+    <span role="status">{message}</span></div>;
+}
