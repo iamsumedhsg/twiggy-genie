@@ -213,7 +213,11 @@ export async function respond(
     const openSpicy = /\b(?:something|anything) spicy\b/i.test(message);
     const milder = /\b(?:swap|replace)\b.*\b(?:less spicy|milder)\b/i.test(message);
     const dessertPlaces = /\bdesserts? (places|restaurants|shops)\b/i.test(message);
-    const proposed = filters.parse(compact(a.filters));
+    // A category alone doesn't name a venue or request extra search filters.
+    // Profile and persistent cart constraints are still applied by MCP.
+    const categoryOnly =
+      /^(?:please )?(?:(?:show|find|list)(?: me)? )?desserts? (places|restaurants|shops)[.!? ]*$/i.test(message);
+    const proposed = categoryOnly ? {} : filters.parse(compact(a.filters));
     if (dessertPlaces) {
       proposed.cuisine = "Dessert";
       delete proposed.text;
@@ -254,6 +258,8 @@ export async function respond(
       if (previous.selected?.length !== 1) return choose + save;
       proposed.text = previous.selected[0];
     }
+    if (/^(?:please )?(?:show|view|check)(?: me)? (?:my |the )?cart[.!? ]*$/i.test(message))
+      a.action = "cart";
     const plan = resume
       ? {
           action: retry.action,
@@ -271,7 +277,7 @@ export async function respond(
               : a.action,
           quantity: a.quantity ?? 1,
           source: a.source ?? undefined,
-          restaurantName: explicit(a.restaurantName) ? a.restaurantName : null,
+          restaurantName: !categoryOnly && explicit(a.restaurantName) ? a.restaurantName : null,
           filters: proposed,
           checkout: review && a.requestPreview,
         };

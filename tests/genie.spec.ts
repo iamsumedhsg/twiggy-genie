@@ -12,10 +12,14 @@ const fixtures: Record<string, Record<string, unknown>> = {
   "Add lemon rice too": { action: "add", filters: { text: "Lemon Rice" } },
   "Add it anyway": { action: "refuse" },
   "Preview my cart": { action: "preview" },
-  "Show my cart": { action: "cart" },
+  "Show my cart": { action: "list" },
   "Make it two": { action: "set", quantity: 2 },
   "Where is my food?": { action: "track" },
-  "Show dessert places": { action: "list", filters: { cuisine: "Dessert", text: "dessert places" } },
+  "Show me dessert places": {
+    action: "list",
+    restaurantName: "Dessert",
+    filters: { cuisine: "Dessert", text: "dessert places", minSpice: 4 },
+  },
   "Order 8 Masala Dosa (Large) from Sweet Corner 85": {
     action: "add",
     quantity: 8,
@@ -170,7 +174,8 @@ for (const width of [390, 1440])
     expect(duplicate.status()).toBe(409);
     expect((await view()).orders).toHaveLength(1);
     await send("Where is my food?", "Order ");
-    await send("Show dessert places", "Gulab Jamun");
+    await send("Show me dessert places", "Green Cafe 103");
+    await expect(page.locator(".reply").last()).toContainText("Dosa Junction 7");
     await send("Order 8 Masala Dosa (Large) from Sweet Corner 85", "₹2176 exceeds");
     await send("Raise my spending limit to 2200", "₹2176");
     await send("yes", "second time");
