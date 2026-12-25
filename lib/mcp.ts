@@ -71,7 +71,7 @@ function definitions(sql: Sql, owner: string) {
           description +
           " Prices are INR, times in minutes. On refusal show message and respect reason (e.g. diet).",
         inputSchema: schema(input),
-        outputSchema: schema(output),
+        outputSchema: { type: "object", anyOf: [schema(output), schema(failure)] },
       } as Tool,
       async call(args: unknown) {
         const parsed = input.safeParse(args);

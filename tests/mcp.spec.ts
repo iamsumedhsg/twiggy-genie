@@ -83,7 +83,12 @@ for (const date of ["2025-11-25", "2026-07-28"]) {
         "track_order",
         "cancel_order",
       ]);
-      for (const tool of tools) expect(tool.outputSchema?.type).toBe("object");
+      for (const tool of tools) {
+        expect(tool.outputSchema?.type).toBe("object");
+        expect(tool.outputSchema?.anyOf).toContainEqual(
+          expect.objectContaining({ required: ["reason", "message"] }),
+        );
+      }
       const call = async (name: string, args = {}, reason?: string) => {
         const r = await client.callTool({ name, arguments: args });
         const body = JSON.parse(JSON.stringify(r.structuredContent ?? null));

@@ -35,7 +35,8 @@ async function journey(personal) {
     // Send the bearer over stdin. Keep it out of command lines, traces and transcripts.
     const code = `let data=""; for await(const chunk of process.stdin)data+=chunk;
       process.argv=["node",process.env.CLI,...JSON.parse(data)];
-      await import(process.env.CLI);`;
+      const {runCli,handleError}=await import(process.env.CLI);
+      await runCli(process.argv).catch(handleError);`;
     const child = spawn(process.execPath, ["--input-type=module", "-e", code], {
       env: { ...process.env, CLI: entry },
       timeout: 40000,
