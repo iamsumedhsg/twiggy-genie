@@ -1,6 +1,6 @@
 # Twiggy Genie implementation tracker
 
-Phase 05 passed at `463460d` on [Production](https://twiggy-genie-iota-tawny.vercel.app/signup) on 2026-12-25. Next session starts with Phase 06 entry checks.
+Phase 05 passed at `463460d` on [Production](https://twiggy-genie-iota-tawny.vercel.app/signup) on 2026-12-25. [Phase 06 entry](06-delivery.md#execution-evidence) stopped on a desktop regression at Mohan step 13.
 
 | Phase | Deliverable | Retained branch | Status |
 |---|---|---|---|
@@ -9,7 +9,7 @@ Phase 05 passed at `463460d` on [Production](https://twiggy-genie-iota-tawny.ver
 | 03 | [Catalogue, cart and consent](03-commerce.md) | `phase/03-commerce` | Complete, tested at `c530f35` |
 | 04 | [Authenticated remote MCP](04-mcp.md) | `phase/04-mcp` | Complete, tested at `87bd2e2` |
 | 05 | [Streaming Genie and multi-page journey](05-genie.md) | `phase/05-genie` | Complete, tested at `463460d`. [Production evidence](05-genie.md#2026-12-25-production-verification), [AI pipeline spec](../specs/ai-pipeline/spec.md) and [verification plan](../specs/ai-pipeline/plan.md) |
-| 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Pending |
+| 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Entry blocked at desktop Mohan step 13 |
 | 07 | [Optional browser voice](07-voice.md) | `phase/07-voice` | Optional after R1–R8 |
 
 ### Branch and handoff checks

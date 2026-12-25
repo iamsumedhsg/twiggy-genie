@@ -7,10 +7,10 @@ Frontend progress
 Streaming chat, live cart updates, persistent limits and separate order confirmations are live alongside manual checkout and MCP.
 
 Verification and blockers
-21 local tests and 10 hosted checks passed. Both hosted Mohan walkthroughs and Inspector passed. No outstanding Phase 05 blocker. Production held or spent an estimated ₹6.845580 of its ₹25 cumulative cap.
+Phase 06 entry on phase/06-delivery from b387dad stopped at desktop Mohan step 13. Local tests, hosted smoke tests, Inspector and mobile passed. Production held or spent an estimated ₹9.093654 of its ₹25 cumulative cap. Isolated evaluation has not run.
 
 Next session
-Start phase/06-delivery from accepted main in a separate session. Repeat Phase 05 exit checks and confirm available allowance before paid runs. The Production ledger persists across deployments.
+Resume phase/06-delivery. Resolve the desktop no-match for eight large dosas and repeat Phase 05 exit checks before starting the 40-intent evaluation. The Production ledger persists across deployments.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -102,3 +102,9 @@ Changes: Resumed phase/05-genie, configured the approved Vercel model settings, 
 Checks: Repeated predecessor checks. At 463460d typecheck, build, disposable database checks, 21 local tests, 10 hosted tests, both Inspector identities and both 15-step Mohan runs passed. Verified silence, unrelated replies and changed carts created zero orders. See implementation-plans/05-genie.md for the transcript and deployment.
 Blockers: None outstanding. One additional preview probe returned an interruption. A fresh run passed. Production ledger including holds was ₹6.845580 of ₹25.
 Next: Retain phase/05-genie at handoff and begin Phase 06 in a separate session.
+
+2026-12-25 | Phase 06 entry
+Changes: Created phase/06-delivery from b387dad. Verified GitHub visibility and owner confirmation of creation after unlock. Recorded the entry failure in the tracker and Phase 06 plan.
+Checks: Locked install, typecheck, build, double seed and verification, 21 local tests after restoring committed LF snapshot bytes, ten Production tests and both Inspector identities passed. Mobile completed Mohan and desktop passed steps 1–12.
+Blockers: Desktop offered Medu Vada instead of flagging ₹2,176 against the ₹600 limit. No office order was placed. Production held or spent ₹9.093654 of ₹25. The separate ₹15 isolated allowance remains unused.
+Next: Resolve step 13 and rerun the walkthrough and consent checks. Keep main and phase/05-genie at b387dad until acceptance.
