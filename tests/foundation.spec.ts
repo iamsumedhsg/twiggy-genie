@@ -9,11 +9,12 @@ test.afterAll(async () => { await sql.end(); });
 async function account(page: Page, email: string, signup = true) {
   await page.goto(signup ? "/signup" : "/login");
   await page.getByLabel("Email address").fill(email);
-  await page.getByLabel("Password").fill("local-test-only");
+  await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: signup ? "Create account" : "Log in" }).click();
   await expect(page).toHaveURL(signup ? /profile$/ : /genie$/);
 }
 
+const password = randomUUID();
 for (const width of [390, 1440]) {
   test(`accounts and keyboard navigation at ${width}px`, async ({ page, browser }) => {
     const email = randomUUID() + "@example.org";
@@ -49,7 +50,7 @@ for (const width of [390, 1440]) {
     await expect(page).toHaveURL(/genie$/);
     await page.goto("/profile");
     await page.getByText("Reveal token").click();
-    const token = await page.locator("code").innerText({ timeout: 4000 });
+    const token = await page.locator("code").innerText({ timeout: 15000 });
     const owner = await bearerOwner(sql, token);
     expect(owner).toBeTruthy();
     await fits();

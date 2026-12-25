@@ -1,0 +1,5 @@
+.env*
+test-results/
+*.tsbuildinfo
+progressReport.txt
+implementation-plans/
