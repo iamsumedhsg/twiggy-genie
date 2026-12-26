@@ -1,6 +1,8 @@
+import { interruption } from "../../../lib/agents/provider-error";
 import { z } from "zod";
 import type { ChatCard } from "../../../lib/agents/cards";
 import { database } from "../../../lib/db";
+import { commerce, Refusal } from "../../../lib/commerce";
 import { currentSession, json } from "../../../lib/session";
 import { no, quantityRequest, respond, yes } from "../../../lib/genie";
 import { rememberTurn, resolveAnswer } from "../../../lib/agents/dialogue";
@@ -8,7 +10,6 @@ import { converse } from "../../../lib/intent";
 import { routeChat } from "../../../lib/agents/router";
 import { casualReply, conversationContext } from "../../../lib/agents/casual";
 import { readState, type State } from "../../../lib/agents/state";
-import { Refusal } from "../../../lib/commerce";
 
 export const maxDuration = 60;
 const input = z.strictObject({
@@ -44,6 +45,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const started = performance.now();
   const host = req.headers.get("host");
   const protocol = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host ?? "") ? "http" : "https";
   if (!host || req.headers.get("origin") !== protocol + "://" + host) return json({}, 403);
@@ -99,6 +101,7 @@ export async function POST(req: Request) {
         selected: claim.previous.selected,
         last: claim.previous.last,
         draft: claim.previous.draft,
+        version: claim.previous.version,
       };
       let text: string;
       let card: ChatCard | undefined;
@@ -175,12 +178,20 @@ export async function POST(req: Request) {
         if (streamed) send({ discard: true });
         streamed = false;
         delete state.pending;
-        text = error instanceof Refusal ? error.message : recovery;
+        text = error instanceof Refusal ? error.message : interruption(error, state.language) ?? recovery;
       }
       const next = state.pending?.challenge ?? state.pending?.confirmation;
       const response = { steps, text, shown: next, card };
       await sql`UPDATE genie_turns SET response=${sql.json(response)},state=${sql.json(JSON.parse(JSON.stringify(state)))}
       WHERE owner=${owner} AND login_digest=${login} AND id=${id}`;
+      if (process.env.GENIE_TRACE === "1") {
+        const view = await commerce(sql, owner, { action: "view" }).catch(() => undefined);
+        console.info(JSON.stringify({
+          intent: state.intent ?? "unavailable", tools: steps.filter(step => step.endsWith(" …")).map(step => step.split(" ")[0]),
+          cart: view?.items?.map(({id, quantity}) => ({id, quantity})), total: view?.total,
+          latencyMs: Math.round(performance.now() - started),
+        }));
+      }
       if (card) send({ card, part: text });
       else if (!streamed) {
         for (const part of text.match(/.{1,32}(?:\s|$)|\S+\s*|\s+/g) ?? [text]) send({ part });

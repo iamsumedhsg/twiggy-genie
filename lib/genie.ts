@@ -1,3 +1,5 @@
+import { sharedContext } from "./agents/casual";
+import { interruption } from "./agents/provider-error";
 import "server-only";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { database } from "./db";
@@ -5,7 +7,7 @@ import { basketCard, menuCard, type ChatCard } from "./agents/cards";
 import { orderingServer } from "./mcp";
 import { interpret, recommend } from "./intent";
 import { family, invitation, nextRecommendation, shortlist } from "./agents/recommendations";
-import { namedQuantity } from "./agents/dialogue";
+import { namedQuantity, simpleSearch } from "./agents/dialogue";
 import { Refusal, type View } from "./commerce";
 import type { Dish } from "./menu";
 
@@ -14,7 +16,6 @@ import {
   canonicalDish,
   choice,
   destination,
-  dialogue,
   matchesLocation,
   suggestCentre,
   orderDish,
@@ -197,13 +198,32 @@ export async function respond(
     const exactAdd = !searchOnly && explicitAdd(message);
     const namedItem = !searchOnly && quantityRequest(message);
     const draft = state.draft;
+    let save = "";
+    if (namedItem && /^(ek|do|teen)\s/i.test(message)) state.language = "Hinglish";
+    const hindi = state.language === "Hindi";
+    const hi = state.language === "Hinglish";
+    const formal = state.tone === "formal";
+    const choose = hindi ? "कौन सा विकल्प चाहिए?" : hi ? "Kaunsi dish chahiye?" : "Which dish do you mean?";
+    // Only a literal, unambiguous reference can bypass the planner.
+    const reference = /^(?:add )?(woh wala|wo wala|वो वाला|pehla|dusra|doosra|teesra|first|second|third)(?: wala)?(?: add kar do)?[.!]*$/i.exec(message);
+    const double = /^(?:do kar do|दो कर दो)[.!]*$/i.test(message);
+    if (!state.question && !searchOnly && (double || reference) && !draft?.checkout && draft?.stage !== "choose") {
+      if (previous.version !== beforeVersion) return choose;
+      const ids = state.selected ?? [];
+      const index = [["pehla","first"],["dusra","doosra","second"],["teesra","third"]]
+        .findIndex(group => group.includes(reference?.[1].toLowerCase() ?? ""));
+      const id = index >= 0 ? ids[index] : ids.length === 1 ? ids[0] : undefined;
+      if (!id) return choose;
+      if (double && cart.items.some(item => item.id === id)) return await editCart(id, "set", 2, false);
+      if (!previous.recommendation?.shown || !ids.includes(id) || draft?.stage !== "search") return choose;
+      return await editCart(id, "add", double ? 2 : 1, false);
+    }
     const selected = choice(message, draft);
     const context = () => ({
-      history: dialogue(history), language: state.language, tone: state.tone, likes: state.likes,
-      people: state.people, hint: state.hint, recommendation: previous.recommendation,
-      cart: { total: cart.total, rules: cart.rules, items: cart.items.map(({id,name,quantity,price}) =>
-        ({id,name,quantity,price})) },
+      ...sharedContext(history, previous, cart, cart.items, cart.total, profile),
+      language: state.language, tone: state.tone, likes: state.likes, people: state.people, hint: state.hint,
     });
+    const simple = searchOnly ? simpleSearch(message) : undefined;
     const result = await interpret(
       message,
       {
@@ -230,10 +250,17 @@ export async function respond(
         },
         selected: previous.version === cart.version ? previous.selected : [],
       },
-      signal,
+      signal, simple,
     ).catch((error: unknown) => ({ action: undefined, extraction: undefined, error }));
+    if ("error" in result && interruption(result.error)) {
+      // A failed extraction cannot silently discard a restriction on the next edit.
+      const {changes, question} = reconcile(message, cart.rules, undefined, true);
+      state.question ??= question ?? (changes.diet || changes.allergens?.length ? "diet"
+        : changes.spend ? "amount" : changes.minutes ? "time" : undefined);
+      throw result.error;
+    }
     const a = result.action;
-    const failed = !a || !result.extraction || signal.aborted;
+    const failed = !a || (!simple && !result.extraction) || signal.aborted;
     // Ignore evidence found only inside the exact dish label. A separate
     // declaration still goes through both the model and the literal parser.
     if (exactAdd && exactAdd.matches && exactAdd.name && result.extraction) {
@@ -251,13 +278,8 @@ export async function respond(
       problem,
       perItem,
     } = reconcile(message, cart.rules, result.extraction, failed);
-    if (namedItem && /^(ek|do|teen)\s/i.test(message)) state.language = "Hinglish";
-    const hindi = state.language === "Hindi";
-    const hi = state.language === "Hinglish";
-    const formal = state.tone === "formal";
-    const choose = hindi ? "कौन सा विकल्प चाहिए?" : hi ? "Kaunsi dish chahiye?" : "Which dish do you mean?";
     if (question && state.question !== "diet") state.question = question;
-    let save = "";
+
     const oldSpend = cart.rules.spend;
     if (Object.keys(limits).length) {
       const { diet, allergens, ...numeric } = limits;
@@ -345,20 +367,6 @@ export async function respond(
       // A literal add authorizes exactly one versioned edit, never a substitute or checkout.
       return await editCart(id, "add", 1, false);
     }
-    // Only a literal, unambiguous reference can bypass the planner.
-    const reference = /^(?:add )?(woh wala|wo wala|वो वाला|pehla|dusra|doosra|teesra|first|second|third)(?: wala)?(?: add kar do)?[.!]*$/i.exec(message);
-    const double = /^(?:do kar do|दो कर दो)[.!]*$/i.test(message);
-    if (!searchOnly && (double || reference) && !draft?.checkout && draft?.stage !== "choose") {
-      if (previous.version !== beforeVersion) return choose;
-      const ids = state.selected ?? [];
-      const index = [["pehla","first"],["dusra","doosra","second"],["teesra","third"]]
-        .findIndex(group => group.includes(reference?.[1].toLowerCase() ?? ""));
-      const id = index >= 0 ? ids[index] : ids.length === 1 ? ids[0] : undefined;
-      if (!id) return choose;
-      if (double && cart.items.some(item => item.id === id)) return await editCart(id, "set", 2, false);
-      if (!previous.recommendation?.shown || !ids.includes(id) || draft?.stage !== "search") return choose;
-      return await editCart(id, "add", double ? 2 : 1, false);
-    }
     if (namedItem) {
       if (previous.version !== undefined && previous.version !== beforeVersion)
         return hi ? "Cart badal gaya hai. Pehle check kar lo." : "Your cart changed. Please review it first.";
@@ -381,8 +389,16 @@ export async function respond(
       !/[?]|\b(not|no|mat|don['’]t)\b/i.test(message);
     const openSpicy = /\b(?:something|anything) spicy\b/i.test(message);
     if (alternatives) a.another = true;
-    if (a.another && !state.hint && !a.cravings.length) state.hint = previous.hint;
-    if (state.hint) {
+    if (/^order kar do[.!]*$/i.test(message) && !searchOnly) {
+      a.action = "preview";
+      a.requestPreview = true;
+      a.quantity = null;
+      a.another = false;
+      a.destination = null;
+      a.cravings = [];
+    }
+    if (a.another && !state.hint && (!a.cravings.length || /^kuch aur[.!?]*$/i.test(message))) state.hint = previous.hint;
+    if (state.hint && !(a.cravings.includes("drink") && /peene|pine|drink/i.test(message))) {
       a.cravings = ({cool: ["cold"], warm: ["warm"], gentle: ["light"], hungry: ["filling"], party: []} satisfies Record<NonNullable<State["hint"]>, typeof a.cravings>)[state.hint];
       a.restaurantName = null;
       a.destination = null;
@@ -800,19 +816,22 @@ export async function respond(
         if (options.length) {
           const language = hi ? "Hinglish" : "English";
           const supplemental = exactCount === 1 && options.length > 1;
-          const ranked = state.hint ? undefined : await recommend(message, {
+          const ranked = (state.hint && !simple) || Object.keys(limits).length ? undefined : await recommend(message, {
             ...context(), cravings: memory.cravings,
             rejected: memory.rejected, another: a.another,
             candidates: (supplemental ? options.slice(0,1) : options).map(({ id, name, price, rating, eta, spice_level }) =>
               ({ id, name, price, rating, eta: Math.ceil(eta), spice_level })),
-          }, signal).catch(() => undefined);
+          }, signal).catch(error => { if (interruption(error)) throw error; return undefined; });
           signal.throwIfAborted();
           const chosen = options.find(d => d.id === ranked?.id);
           const liked = options.find(d => state.likes?.some(like => d.name.toLowerCase().includes(like.toLowerCase())));
-          const dish = state.hint || supplemental ? options[0] : liked ?? chosen ?? options[0];
+          const dish = (state.hint && !simple) || supplemental ? options[0] : liked ?? chosen ?? options[0];
           const picks = [dish, ...options.filter(d => d.id !== dish.id)].slice(0, singleOrder ? 1 : 3);
-          memory.offered = family(dish.name);
+          if (state.hint === "hungry") picks.sort((a,b) => a.eta - b.eta);
+          memory.offered = family(picks[0].name);
+          state.drink = memory.cravings.includes("drink");
           memory.shown = picks.map(d => family(d.name));
+          memory.seen = [...new Set([...(memory.seen ?? []), ...memory.shown])];
           state.selected = picks.map(d => d.id);
           const say = (en: string, roman: string, devanagari: string) => hindi ? devanagari : hi ? roman : en;
           const prefix = supplemental

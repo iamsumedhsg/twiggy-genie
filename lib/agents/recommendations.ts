@@ -17,7 +17,7 @@ const tangy = new Set(["Bhel Puri", "Pani Puri", "Dabeli", "Sprouts Chaat", "Pav
 export function nextRecommendation(prior: Memory | undefined, action: Action, filters: Filters): Memory {
   const rejected = new Set(prior?.rejected);
   if (action.another && prior) {
-    for (const name of prior.shown ?? (prior.offered ? [prior.offered] : [])) rejected.add(name);
+    for (const name of prior.seen ?? prior.shown ?? (prior.offered ? [prior.offered] : [])) rejected.add(name);
   }
   const inherited = action.another && prior ? { ...prior.filters } : {};
   // A named item or a selected ID would pin the next search to the rejected dish.
@@ -26,7 +26,7 @@ export function nextRecommendation(prior: Memory | undefined, action: Action, fi
   return {
     cravings: action.another && !action.cravings.length && prior ? prior.cravings : action.cravings,
     filters: { ...inherited, ...filters },
-    rejected: [...rejected],
+    rejected: [...rejected], seen: prior?.seen ?? prior?.shown,
   };
 }
 

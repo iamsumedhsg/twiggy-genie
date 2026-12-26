@@ -1,3 +1,4 @@
+import { checkProvider } from "./provider-error";
 import "server-only";
 import { z } from "zod";
 import { commerce } from "../commerce";
@@ -22,7 +23,17 @@ const chunk = z.object({
 export async function conversationContext(owner: string, history: Exchange[], previous?: State) {
   const { items, total, cart } = await commerce(database(), owner, { action: "view" });
   if (!items) throw Error("Missing cart");
-  return { history: dialogue(history), people: previous?.people, likes: previous?.likes, tone: previous?.tone,
+  const [profile] = await database()<{city:string; diet:string; allergens:string[]; budget:number}[]>`SELECT city, diet, allergens, budget FROM profiles WHERE owner=${owner}`;
+  return sharedContext(history, previous, cart, items, total, profile);
+}
+
+export function sharedContext(history: Exchange[], previous: State | undefined,
+  cart: {version: number; rules: unknown}, items: {id:string; name:string; quantity:number; price:number}[],
+  total: number, profile: {city:string; diet:string; allergens:string[]; budget:number}) {
+  const { city, diet, allergens, budget } = profile;
+  return { preferences: {city, diet, allergens, budget},
+    selected: previous?.version === cart.version ? previous.selected : [],
+    history: dialogue(history), people: previous?.people, likes: previous?.likes, tone: previous?.tone,
     recommendation: previous?.recommendation, cart: {rules: cart.rules,
     items: items.map(({ id, name, quantity, price }) => ({ id, name, quantity, price })), total,
   }};
@@ -45,6 +56,7 @@ export async function casualReply(owner: string, message: string, history: Excha
       ],
     }),
   });
+  checkProvider(response);
   if (!response.ok || !response.body) throw Error("Casual provider unavailable");
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   const stream = socialStream(language, emit);

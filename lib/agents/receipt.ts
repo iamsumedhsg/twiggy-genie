@@ -65,7 +65,7 @@ export function orderDish(message: string, action: Action) {
     .trim();
   if (
     !words ||
-    /^(?:it|this|that|my|the|from|something|anything|whatever|some|food|dinner|lunch|breakfast|meal|cart|now)\b/i.test(
+    /^(?:kar do|it|this|that|my|the|from|something|anything|whatever|some|food|dinner|lunch|breakfast|meal|cart|now)\b/i.test(
       words,
     )
   )

@@ -19,12 +19,12 @@ test("the classifier can only return one of four intents and a language", () => 
   expect(() => parseDecision({choices: []})).toThrow();
 });
 
-test("standalone Hinglish invitations search while cravings stay conversational", async () => {
+test("standalone Hinglish invitations and cravings both search", async () => {
   const route = (message: string) => routeChat(message, readState(null), [], AbortSignal.abort());
   for (const input of ["toh kuch chatpata ho jaye", "Kuch meetha ho jaaye?"])
     expect(await route(input)).toEqual({intent: "shopping", language: "Hinglish", resolution: "search"});
   for (const input of ["kuch garam khaane ka mann hai", "kuch thanda peene ka man hai"])
-    expect(await route(input)).toEqual({intent: "food", language: "Hinglish", resolution: "normal"});
+    expect(await route(input)).toEqual({intent: "shopping", language: "Hinglish", resolution: "search"});
   expect(await route("kuch chatpata ho jaye but no peanuts")).toMatchObject({resolution: "normal", intent: "shopping"});
 });
 
@@ -50,7 +50,7 @@ test("diet and allergy statements always receive server review", () => {
 test("the social stream never emits or saves a trailing check-in", () => {
   for (const line of ["I'm good too, thanks! What about you?", "Sahi hai! Kaise ho aaj?", "Mast. Mast."]) {
     const parts: string[] = [];
-    const stream = socialStream("Hinglish", part => parts.push(part));
+    const stream = socialStream(line.startsWith("I") ? "English" : "Hinglish", part => parts.push(part));
     for (const token of line) stream.push(token);
     expect(stream.finish()).toBe(line.split(/(?<=[.!]) /)[0]);
     expect(parts.join("")).toBe(line.split(/(?<=[.!]) /)[0]);
@@ -64,4 +64,25 @@ test("a repeated finish cannot append content or another tool call", async () =>
     const stream = new Response(event({}) + event(delta) + "data: [DONE]\n\n");
     await expect(decode("plan_action_v1", stream)).rejects.toThrow("unexpected response");
   }
+});
+
+test("social replies cannot stream prices, dishes or order claims", () => {
+  const parts: string[] = [];
+  const stream = socialStream("English", part => parts.push(part));
+  stream.push("Hi there! Masala ");
+  stream.push("Dosa ₹120. Order placed.");
+  expect(parts).toEqual([]);
+  expect(stream.finish()).toBe("Hi there!");
+  expect(parts).toEqual(["Hi there!"]);
+});
+
+test("auto tool mode ignores prose and requires a complete validated call", async () => {
+  const event = (delta: object, finish_reason: string | null = null) =>
+    "data: " + JSON.stringify({choices:[{index:0, delta, finish_reason}]}) + "\n\n";
+  const preamble = event({content:"An unverified action happened."});
+  const args = {id:"D2114",question:"How about {dish}?"};
+  const call = event({tool_calls:[{index:0, function:{name:"recommend_v1", arguments:JSON.stringify(args)}}]}, "tool_calls");
+  const done = "data: [DONE]\n\n";
+  expect((await decode("recommend_v1", new Response(preamble + call + done))).data).toEqual(args);
+  await expect(decode("recommend_v1", new Response(preamble + done))).rejects.toThrow();
 });
