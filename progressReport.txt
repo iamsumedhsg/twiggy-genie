@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phases 01 through 08 complete. The local cart and allergy follow-up is verified at 0e97479 on fix/genie-cart-regressions. The last recorded Production revision is e821956.
+Phases 01 through 08 complete. The cart and allergy fixes at 0e97479 passed isolated live-model verification on fix/genie-cart-regressions for integration into local main. The last recorded Production revision is e821956.
 
 Frontend progress
 Genie shows the cart, balance and ETA without saving advice filters. A rejected quantity resets even if a focus refresh overlaps recovery. Newer carts retire old refusals. Named dish IDs receive live menu checks for dairy. The same chat can recover from a verified false dietary question and continue a Bengaluru correction.
 
 Verification and blockers
-At 0e97479 typecheck, build, disposable PostgreSQL checks, three scoring tests and 70 application tests passed. Use D: for temporary files and npm cache while C: is full. The configured models and Production have not been tested for this branch.
+Typecheck, build, disposable PostgreSQL checks, three scoring tests, 70 application tests and both widths with configured models passed. Use D: for temporary files and npm cache while C: is full. Hosted checks are pending deployment.
 
 Next session
-Before a separately authorized release, verify the exact prompts with configured models on isolated data and repeat the Phase 08 release checks. Keep the accepted Phase 08 handoff unchanged.
+On a separately authorized release, deploy the verified revision and repeat the Phase 08 hosted checks. Keep the retained Phase 08 branch unchanged.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -143,3 +143,7 @@ Resumed fix/genie-cart-regressions at ad5ca02. Three implementation agents trace
 The existing 57 application tests passed. Twelve targeted checks failed on the original build. The first full rerun exposed four failures across voice and session checks. Restored the ₹0 empty-cart total and checked session context on the next model request. The final 0e97479 run passed typecheck, build, database checks, three scoring and 70 application tests. Whitespace, dataset and evaluation comparisons passed.
 The same chat added D0008 and resumed a single Bengaluru preview after clearing profile milk and raising the cap. Declined the preview. An unsupported allergy still blocked edits. The reported scenarios placed zero orders. The sandbox database startup and full C: drive required a local run with temporary storage and npm cache on D:.
 Next session should verify configured models on isolated data and repeat hosted checks before any separately authorized release. No push, merge or deployment.
+
+2026-12-26 | Configured-model verification and local merge
+The owner authorized ₹5 for isolated verification and a local merge on success. Verified that c688b79 has the same application code as 0e97479 and descends from main at 56c60f4. Typecheck, scoring tests, Git checks and the redacted secret scan passed. Used the existing production build with disposable PostgreSQL and live Nano and Mini models. At 390 and 1440 px the six reported scenarios and the same-chat Bengaluru correction passed. Both previews were declined. Zero orders placed. The test ledger recorded ₹1.804882 held or spent.
+No remaining local blocker. Retain fix/genie-cart-regressions at the verified handoff and fast-forward local main. No push or deployment. Hosted verification remains for a separately authorized release.

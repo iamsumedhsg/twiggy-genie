@@ -15,7 +15,7 @@ Phases 01–08 are complete. Session receipts and compound requests passed at `e
 
 ### Local follow-up
 
-[Genie cart advice, edits and dietary refusals](genie-cart-regressions.md#follow-up-result) passed 70 application tests and three scoring tests at `0e97479` on `fix/genie-cart-regressions` on 2026-12-26. The follow-up covers alternative wording, overlapping cart refreshes and the same-session allergy and location retest. Configured-model and hosted checks remain pending before release. The accepted Phase 08 handoff is unchanged.
+[Genie cart advice, edits and dietary refusals](genie-cart-regressions.md#configured-model-verification) passed 70 application tests, three scoring tests and isolated live-model checks at both widths on 2026-12-26. Code `0e97479` on `fix/genie-cart-regressions` is ready for local fast-forward to `main`. Production deployment and hosted checks remain separate. The retained Phase 08 handoff is unchanged.
 
 ### Branch and handoff checks
 
