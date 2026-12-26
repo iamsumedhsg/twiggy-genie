@@ -1,10 +1,10 @@
 Twiggy Genie progress report
 
 Current status
-Phase 05 follow-up on genie/routed-chat passed local checks at b5c60bf. Main and phase/05-genie remain at 0f457c0. Production remains paused.
+Phase 05 inline chat on genie/routed-chat passed local checks at 65e9e60. Main and phase/05-genie remain at 0f457c0. Production remains paused.
 
 Frontend progress
-Signed-in users with a saved profile can chat, see tool activity and cart updates, review dietary changes, and confirm or decline a preview. Discover still offers manual checkout.
+The centered composer moves down on first send. Chat shows tool activity, inline dish, cart, preview and order cards, guarded confirmation buttons and an expandable live cart. Discover still offers manual checkout.
 
 Verification and blockers
 Typecheck, production build and all 19 local tests passed using disposable PostgreSQL, MCP, fixture model servers and Edge. Hosted and paid model checks remain outstanding.
@@ -107,3 +107,8 @@ Blockers and next steps: No local blocker. Retain phase/05-genie and fast-forwar
 Changes: Created genie/routed-chat from local main. Kept the owner-confirmed Groq configuration. Separated routing from streaming and routed ambiguous follow-ups after commerce to Muse Ember.
 Checks: Typecheck, build, repeated seeds, 19 local tests and staged diff checks passed. The sandbox blocked Windows user lookup for PostgreSQL. The approved rerun succeeded.
 Blockers and next steps: No local blocker. Keep the branch separate for review. Verify live models and hosted flows when authorized.
+
+2026-12-26 | Inline chat and first-send motion
+Changes: Added Framer Motion, compact live cart and persisted result cards. Routed confirmation buttons through the existing server consent flow.
+Checks: Fixed offscreen preview actions after two browser failures. Typecheck, production build, database checks and all 19 tests passed. Reviewed mobile and desktop preview screenshots.
+Blockers and next steps: Local verification complete. Keep Production paused and verify hosted journeys and paid providers when authorized.

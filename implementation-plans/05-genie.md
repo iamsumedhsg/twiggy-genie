@@ -38,6 +38,12 @@ Run all 15 Mohan steps on the deployed site, including the ₹300 limit, Hinglis
 
 ## Execution evidence
 
+### Inline chat
+
+2026-12-26 on `genie/routed-chat`, tested `65e9e60`. Follow the local setup below with Framer Motion from the lockfile. Ran `npm.cmd run typecheck`, `npm.cmd run build`, then the entry command with TWIGGY_LIVE_SMOKE=0 and approved local PostgreSQL access. First run passed 17/19. The preview actions fell below the visible thread at both widths. Moved scroll synchronization into the layout effect and included pending confirmation changes. Repeated checks passed all 19 with two seed verifications.
+
+At /genie send the first spicy meal request, check the composer moves down and the dish appears, then follow the saved-cart and checkout journey below. At 390 and 1440 px confirmed the animated transform, inline preview, warning, visible buttons, placement and high-value second prompt. Checked decline on mobile, stale preview invalidation, history, external MCP updates and both protocol versions. Reviewed test-results preview screenshots. Fixture providers only. No deployment.
+
 ### Contextual routing
 
 2026-12-26 on `genie/routed-chat` from local main `0f457c0`, tested `b5c60bf`. Owner confirmed Groq with the configured model. Reused the local setup and fixture environment below. Ran `npm.cmd run typecheck`, `npm.cmd run build` and the entry rerun command with TWIGGY_LIVE_SMOKE=0. Embedded PostgreSQL failed to read the Windows user in the sandbox. Reran with approval outside it. Migration, two seeds and verifications, and all 19 tests passed.

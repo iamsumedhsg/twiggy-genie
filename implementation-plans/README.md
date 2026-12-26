@@ -1,5 +1,7 @@
 # Twiggy Genie implementation tracker
 
+The Phase 05 [inline chat update](05-genie.md#inline-chat) on `genie/routed-chat` passed all 19 local tests at `65e9e60` on 2026-12-26. Production remains paused.
+
 Phase 05 follow-up on `genie/routed-chat` from local main `0f457c0` passed 19 local tests at `b5c60bf` on 2026-12-26. See [routing checks](05-genie.md#contextual-routing). Main and the retained phase branch remain unchanged.
 
 Phase 05 passed the owner-approved local checks on 2026-12-26 at `79dc23d`. Production remains paused. Hosted and paid model verification are outstanding. See [local evidence](05-genie.md#routed-chat-on-local-main).
