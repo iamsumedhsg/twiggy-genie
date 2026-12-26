@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phase 05 conversational routing on genie/routed-chat passed local checks at 2b4dd28. Main and phase/05-genie remain at 0f457c0. Production remains paused.
+Phase 05 dialogue management on genie/routed-chat passed local checks at 6179cda. Main and phase/05-genie remain at 0f457c0. Production remains paused.
 
 Frontend progress
 Casual chat, food discussion and clarification stay tool-free. Shopping retains the inline cards and guarded checkout. Saved limits appear in the expandable cart.
 
 Verification and blockers
-Typecheck, build and 23 tests passed with disposable PostgreSQL, MCP, fixture models and Edge. Verified heat, confusion and a drink request with live Groq and Muse. Hosted verification remains outstanding.
+Typecheck, build and 28 tests passed with disposable PostgreSQL, MCP, fixture models and Edge. Live checks confirmed the corrected invitation and craving separately. Search acceptance after reload passed with fixtures. Hosted verification remains outstanding.
 
 Next session
-Keep Production paused. Before a future release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify live providers and hosted journeys with authorization.
+Keep Production paused. With further model authorization repeat the full live dialogue and accept the search offer after reload. Before release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify hosted journeys with authorization.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -127,3 +127,8 @@ Blockers and next steps: No local blocker. Serving temperature is inferred from 
 Changes: Replaced social phrase matching with contextual Groq classification. Added tool-free Muse discussion, clarification, and search offers. Preserved drink preferences and suppressed repetitive limits.
 Checks: Live tests used 9 Groq and 8 Muse requests. Fixed an incorrect dessert recommendation, shared cart snapshot and test recorder. Typecheck, build, Git diff checks and all 23 local tests passed.
 Blockers and next steps: No local blocker. Final cart context change verified with fixtures only. Production remains paused pending hosted verification.
+
+2026-12-26 | Dialogue management
+Changes: Verified pending questions, dish selection and consent at 4d38527. Fixed two live routing errors with standalone Hinglish invitation and craving rules and added regression coverage at 6179cda. Left existing package changes untouched.
+Checks: After sandbox user lookup failed, reran disposable PostgreSQL outside the sandbox. Typecheck, build, two seeds, 28 tests and Git diff checks passed. Used 11 Groq and 10 Muse requests. The corrected invitation returned Dabeli at ₹92 and the craving led to a search offer. No live cart edits or orders.
+Blockers and next steps: Full post-fix live replay and search acceptance after reload need additional model budget. Casual replies occasionally gave unsolicited advice. See implementation-plans/05-dialogue.md. Production remains paused.
