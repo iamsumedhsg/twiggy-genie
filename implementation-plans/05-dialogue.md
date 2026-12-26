@@ -1,5 +1,34 @@
 # Genie dialogue management
 
+## Live conversational ordering, 2026-12-27
+
+Phase 05 continued on `genie/routed-chat` from `b373206`. Tested code `359438c` using the existing installation, with the owner's package edits left alone. Earlier Phase 04 hosted acceptance is recorded at `2ee22a4`. Production remains paused.
+
+### Live browser checks
+
+Run `npm.cmd run typecheck` and `npm.cmd run build`. Use a fresh disposable PostgreSQL cluster on loopback. Supply TEST_DATABASE_URL to `node scripts/catalogue.mjs migrate --test-db` and `node scripts/catalogue.mjs seed --test-db`. Set DATABASE_URL to that same cluster, supply a fresh TOKEN_KEY and set GENIE_TRACE=1. Configure GROQ_BASE_URL, GROQ_API_KEY, GROQ_MODEL (openai/gpt-oss-20b), AICREDITS_BASE_URL, AICREDITS_API_KEY, AICREDITS_MODEL and AICREDITS_EXTRACT_MODEL (both meta/muse-ember-1.1), and AICREDITS_REASONING_EFFORT=low. Keep metering settings for the selected account. Use `node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3185` on the local build.
+
+At /signup in Edge at 390 px, create a synthetic Bengaluru vegetarian account with ₹500 default budget. Send the following messages in /genie. Verify the displayed IDs and compare the cart and order count after every reply. The table records server latency for the final run, including the trace read. Tracing logs only intent, tool names, item IDs, quantities, total and latency.
+
+| Message | Intent | MCP calls in order | Result and cart | ms |
+|---|---|---|---|---:|
+| Bhai bahut bhuk lagi hai | shopping | view_cart, search_restaurants | D2110, D2118, D2718. Empty | 3060 |
+| kuch aur | shopping | view_cart, search_restaurants | D0621, D0605, D0607. Empty | 2611 |
+| dusra wala | shopping | view_cart, add_to_cart, view_cart | D0605 Dal Makhani ×1, ₹341 | 111 |
+| do kar do | shopping | view_cart, add_to_cart, view_cart | D0605 ×2, ₹682 | 117 |
+| order kar do | shopping | view_cart, preview_order | D0605 ×2, ₹682. Default budget warning, zero orders | 3049 |
+| haan | shopping | view_cart, place_order, view_cart | One PLACED order. Empty | 93 |
+
+In fresh accounts, “bahut bhuk lagi hai” returned three dishes in 2087 ms and “garmi ho rahi hai” returned D2556 and D1354 in 2028 ms. Both used view_cart and search_restaurants. “woh wala” used view_cart and asked one question in 49 ms. “Bhai kya haal hai” got a Hinglish greeting with no tools in 990 ms. All four left carts empty. Earlier probes included an English spicy craving, Hinglish snacks and a cold drink with no exact match. Across the session the local request counter recorded 15 Groq and 39 Muse calls.
+
+### Findings
+
+Muse sometimes prefaced a valid auto call with prose. Discard that text and validate the complete function name, arguments and finish. Early heat and hunger requests also failed intermittently during interpretation. For simple literal searches the server now uses MCP and asks Muse to rank verified candidates. Exact ID edits avoid model latency. The earlier six-turn run took six Muse requests and the final run took four. The samples do not establish a general latency improvement. Low effort was retained. Groq selects from reviewed social phrases to prevent unsupported claims. This limits variety. Temperature and filling quality remain estimates from dish names.
+
+### Regression checks
+
+Typecheck and production build passed. Ran `$env:TWIGGY_LIVE_SMOKE='0'; $env:BROWSER_CHANNEL='msedge'; $env:TEMP=(Resolve-Path temp).Path; $env:TMP=$env:TEMP; node scripts/test-database.mjs --accounts`. Migration, seed and verification twice, retained reference probe and all 35 tests passed in 2.2 minutes using disposable PostgreSQL, local MCP and fixture models. Edge covered 390 and 1440 px. The suite includes reload before selection, an attempted edit during discovery, rate limiting, timeout, auto-call preamble and missing call, checkout, high-value consent, and both MCP protocols. Earlier runs exposed stale fixture expectations for a spent budget, language fallback and expanded exclusions. One earlier PostgreSQL cleanup reported EBUSY. The final rerun exited cleanly. Git diff checks passed. No deployment.
+
 ## Contextual suggestions, 2026-12-27
 
 This Phase 05 follow-up on `genie/routed-chat` starts from `525cea4`. The owner requested fixture models with real PostgreSQL and MCP. A mood hint now authorizes discovery only. Ordinary social conversation stays tool-free. Preserve the eight existing MCP contracts. Keep Production paused.

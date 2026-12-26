@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phase 05 contextual suggestions on genie/routed-chat passed local checks at 0197124. Main and phase/05-genie remain at 0f457c0. Production remains paused.
+Phase 05 conversational ordering passed on genie/routed-chat at 359438c. Main and phase/05-genie remain at 0f457c0. Production remains paused.
 
 Frontend progress
-Mood hints search eligible dishes with prices, ETAs and individual Add buttons. Ordinary social turns remain tool-free. Genie remembers preferences, rejected choices, budget and group size. Ambiguous choices require clarification.
+Cravings and mood hints show eligible dishes immediately. Alternatives exclude previously shown families. Saved IDs drive selection and quantity. Checkout previews wait for explicit confirmation. Casual replies use vetted phrases.
 
 Verification and blockers
-Typecheck, build and 31 tests passed with disposable PostgreSQL, MCP, fixture models and Edge. The latest model behavior and hosted journeys remain unverified live.
+Typecheck, build, 35 local tests and the six-turn live Groq and Muse browser walkthrough passed against disposable PostgreSQL. See implementation-plans/05-dialogue.md for tool, cart and timing evidence. Hosted workflows remain unverified.
 
 Next session
-Keep Production paused. With further model authorization repeat the full live dialogue and accept the search offer after reload. Before release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify hosted journeys with authorization.
+Keep Production paused. Before release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify hosted journeys with authorization.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -137,3 +137,8 @@ Blockers and next steps: Full post-fix live replay and search acceptance after r
 Changes: Added shared history and cart to each model request, multilingual tone guidance, search-only mood hints, group size, likes, multiple choices, eligible alternatives and explicit Hinglish follow-ups at 0197124. Kept the same stack and eight MCP tools.
 Checks: Fixed missing extraction context, quantity language and no-result limit messaging. Updated count and tone assertions. Typecheck, build, repeated seed verification, 31 tests and Git diff checks passed. The Jain budget and allergy journey covered a typo, rejection, reload, ambiguity and selection. Both protocol versions and prior consent journeys passed.
 Blockers and next steps: No local blocker. Owner chose fixtures only. Verify real model interpretation and tone only with future authorization. Temperature and sharing suitability are inferred. Production remains paused.
+
+2026-12-27 | Conversational food ordering
+Changes: Shared recent context across providers, shortened instructions, switched Muse to auto tool choice, guarded casual output and added optional GENIE_TRACE. Simple mood searches use MCP candidates and Muse ranking. Literal references use versioned IDs.
+Checks: Code 359438c passed typecheck, build, 35 local tests and live Edge checks. The full journey placed one test order for two D0605 after warning and confirmation. Separate tests covered heat, hunger, uncertainty, greetings, cravings and provider failures. Server latencies are recorded in the dialogue plan.
+Blockers and next steps: No local blocker. Early live auto-call failures and language mismatches prompted fixes and reruns. Casual wording is deliberately limited. Production remains paused. Verify hosted journeys before release.
