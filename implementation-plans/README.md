@@ -1,14 +1,14 @@
 # Twiggy Genie implementation tracker
 
-Phase 03 passed at `c530f35` on [Production](https://twiggy-genie-iota-tawny.vercel.app/signup). Phase 04 is next in a separate session.
+Phase 05 passed the owner-approved local checks on 2026-12-26 at `79dc23d`. Production remains paused. Hosted and paid model verification are outstanding. See [local evidence](05-genie.md#routed-chat-on-local-main).
 
 | Phase | Deliverable | Retained branch | Status |
 |---|---|---|---|
 | 01 | [Application and data foundation](01-foundation.md) | `phase/01-foundation` | Complete at `a409909` |
 | 02 | [Identity, profile and tokens](02-accounts.md) | `phase/02-accounts` | Complete, tested at `1aca00a` |
 | 03 | [Catalogue, cart and consent](03-commerce.md) | `phase/03-commerce` | Complete, tested at `c530f35` |
-| 04 | [Authenticated remote MCP](04-mcp.md) | `phase/04-mcp` | Pending |
-| 05 | [Streaming Genie and multi-page journey](05-genie.md) | `phase/05-genie` | Pending |
+| 04 | [Authenticated remote MCP](04-mcp.md) | `phase/04-mcp` | Prior hosted evidence at origin/main for 87bd2e2. Fresh hosted checks blocked |
+| 05 | [Streaming Genie and multi-page journey](05-genie.md) | `phase/05-genie` | Local acceptance at 79dc23d, 17 tests passed |
 | 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Pending |
 | 07 | [Optional browser voice](07-voice.md) | `phase/07-voice` | Optional after R1–R8 |
 
@@ -52,3 +52,5 @@ For each exit check record the revision/environment, exact command or manual act
 Read this tracker, then [the progress report](../progressReport.txt), the active plan, its predecessor's exit checks and the cited PRD sections. Rerun the predecessor checks and record results. Stop on failure. Implement at most one phase per session. Develop the listed pages alongside each service increment. The three-day solo delivery target prioritizes phases 01–06.
 
 Record actual commands, outcomes and evidence in the phase file. Refresh the tracker and current status in the progress report and append a dated session entry. Advance only when all required checks pass. Keep secrets out of evidence. The brief governs the tool contract, the unchanged dataset governs data, and the PRD governs other requirements. Ask the owner about unresolved safety, scope or contract conflicts.
+
+On 2026-12-26 the owner approved local-only implementation and merge using fixture models, real disposable PostgreSQL and MCP. Keep Production paused. Local entry passed. Hosted acceptance remains unverified.

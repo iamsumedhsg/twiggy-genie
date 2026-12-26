@@ -38,4 +38,22 @@ Run all 15 Mohan steps on the deployed site, including the ₹300 limit, Hinglis
 
 ## Execution evidence
 
-Pending. Record date, commands or manual steps, expected and observed results, and blockers here. Update the tracker and progress report at session end.
+### Entry rerun
+
+2026-12-26 on `phase/05-genie` from local main `e99cc0e`, with existing local package changes. The shared ancestor `87bd2e2` has passing Phase 04 production evidence in `git show 2ee22a4:implementation-plans/04-mcp.md`.
+
+Ran `npm.cmd run typecheck`, `npm.cmd run build`, then `$env:BROWSER_CHANNEL='msedge'; $env:TEMP=(Resolve-Path temp).Path; $env:TMP=$env:TEMP; node scripts/test-database.mjs --accounts`. All passed. The runner supplied DATABASE_URL and TOKEN_KEY, migrated disposable PostgreSQL, seeded and verified twice, preserved referencing state and served Next on port 3174. All 13 tests passed in 51s including signup, profile, Discover, checkout, guardrails, token isolation and both MCP protocols at the applicable widths of 390 and 1440.
+
+Fresh GET requests to https://twiggy-genie-iota-tawny.vercel.app/signup, /login and /mcp returned HTTP 503 DEPLOYMENT_PAUSED. Expected available account pages and an authenticated MCP service. Inspector and hosted journeys cannot run while paused. No hosted data changed. Owner requested fixture models only.
+
+On 2026-12-26 the owner approved local-only implementation and merge using fixture models, real disposable PostgreSQL and MCP. Keep Production paused. Local entry passed. Hosted acceptance remains unverified.
+
+### Routed chat on local main
+
+2026-12-26 on `phase/05-genie`, tested code `79dc23d`. Typecheck initially caught an optional cart result. Added a missing-cart guard. The first browser suite exposed encoding errors in the rupee labels. Restored UTF-8 and reran successfully. After adding Groq streaming, late cancellation and external MCP sync checks, repeated the typecheck, production build and isolated suite from the entry commands. All 17 passed in 1.5 minutes, including the walkthrough below and both protocol versions. Reviewed mobile and desktop screenshots. Rejected fixture tool output on the social route, verified shared history after reload, and observed zero orders after a topic switch. Used installed dependencies and checked the committed manifests separately with `npm.cmd ci --dry-run --no-audit --no-fund --offline`. Git diff checks passed and the dataset is unchanged. No deployment, paid model call or hosted migration.
+
+The 2026-12-26 owner decision supersedes the single-provider setup. Recognized social utterances stream via GROQ_BASE_URL, GROQ_API_KEY and GROQ_MODEL without tools. All other input enters the guarded commerce handler. Muse Ember uses AICREDITS_BASE_URL, AICREDITS_API_KEY, AICREDITS_MODEL, AICREDITS_EXTRACT_MODEL and AICREDITS_REASONING_EFFORT. Server checks handle consent, direct cart advice and dispatch through the owner-scoped MCP server. The new router and chat page reuse the repository's existing commerce interpreter and session persistence from 2ee22a4. No live model usage was authorized.
+
+For a clean checkout of `phase/05-genie` use Node 24, npm 11, PostgreSQL and Edge. Run `npm.cmd ci`, configure .env.local from .env.example for manual use, then `npm.cmd run db:migrate`, `npm.cmd run db:seed`, `npm.cmd run db:check`, `npm.cmd run typecheck`, `npm.cmd run build` and `npm.cmd start`. Use an isolated database. Migrations 004 and 005 are required. For automated verification replace manual database setup and start with the disposable runner from the entry rerun after building. Leave TWIGGY_LIVE_SMOKE unset. The harness supplies model fixtures on loopback port 3176.
+
+At /signup save a vegetarian Bengaluru profile with a ₹500 budget and peanut allergy. In /genie greet Genie, add D2114, thank Genie, reload and ask “Make it two”. Check for ₹544 and a tool trace on commerce only. Preview, ask for a joke and reply yes. Expect no placement. In another account follow the spicy meal journey in tests/genie.spec.ts. Check ₹299 as the inclusive cap for “under 300”, the ₹600 increase, swap, peanut refusal, preview warning, stale and duplicate replies, tracking, cancellation, dessert search and declined second confirmation above ₹2,000. In tests/mcp.spec.ts use a personal token to add two D2114 while chat stays open. Expect the same cart before sending any message.

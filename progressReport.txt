@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Twiggy profile redesign on ui/pantry-layout, based on local main cb5aabc. No phase advancement or deployment.
+Phase 05 passed the approved local handoff on phase/05-genie at code revision 79dc23d. Production remains paused.
 
 Frontend progress
-Twiggy branding, the disabled Genie chat shell, restaurant discovery, profile summary and editing, developer options and orders are ready for review. Cart and checkout remain available in Discover.
+Signed-in users with a saved profile can chat, see tool activity and cart updates, review dietary changes, and confirm or decline a preview. Discover still offers manual checkout.
 
 Verification and blockers
-Typecheck, production build and all 13 local tests passed using disposable PostgreSQL and Edge. No UI blocker.
+Typecheck, production build and all 17 local tests passed using disposable PostgreSQL, MCP, fixture model servers and Edge. Vercel returned HTTP 503 DEPLOYMENT_PAUSED. Hosted and paid model checks were excluded by owner decision.
 
 Next session
-Review the separate /genie, /discover and /profile routes before integration. Kiro verification remains separate.
+Keep Production paused. Before a future release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify live providers and hosted journeys with authorization.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -87,3 +87,18 @@ Changes: Revisited the settings sketch and HTML. Updated app branding to Twiggy 
 Checks: A first checkout timed out because the readable diet labels replaced the underlying option values. Restored the original values. npm.cmd run typecheck, npm.cmd run build and BROWSER_CHANNEL=msedge node scripts/test-database.mjs --accounts passed all 13 tests. Reviewed setup and profile screenshots at 390 and 1440 px and scoped the mobile city label style to Discover.
 Blockers: None locally. No production changes.
 Next: Review the updated /profile and /genie screens before integration.
+
+2026-12-26 | Local environment setup
+Changes: Moved eight model settings into .env.local and updated .env.example with blank API keys.
+Checks: Verified all eight values and three existing settings, empty .env, Git ignores and template diff.
+Blockers and next steps: Confirm Groq versus Grok and the Genie branch baseline before routing work.
+
+2026-12-26 | Genie entry checks
+Changes: Created phase/05-genie from local main and recorded predecessor evidence. Preserved existing package edits.
+Checks: Typecheck, build and 13 isolated tests passed. Hosted signup, login and MCP probes returned 503 DEPLOYMENT_PAUSED.
+Blockers and next steps: Fresh hosted Inspector and browser checks require an available deployment. No implementation, merge, paid model calls or deployment yet.
+
+2026-12-26 | Routed Genie local handoff
+Changes: Owner approved local-only implementation and merge. Added tool-free Groq chat, guarded Muse Ember commerce, shared session history, streaming, live cart, profile review and browser fixtures. Adapted the repository's existing commerce interpreter and persisted state to the local UI.
+Checks: Fixed optional cart handling and text encoding. Typecheck, build, migration, repeated seeds, verification, 17 tests at applicable widths and Git diff checks passed at 79dc23d. External MCP changes reached open chat and an intervening joke invalidated consent.
+Blockers and next steps: No local blocker. Retain phase/05-genie and fast-forward local main. No push, hosted deployment, live model test or shared database migration.
