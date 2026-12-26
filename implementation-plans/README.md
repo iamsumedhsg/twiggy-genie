@@ -1,5 +1,7 @@
 # Twiggy Genie implementation tracker
 
+Phase 05 follow-up on `genie/routed-chat` from local main `0f457c0` passed 19 local tests at `b5c60bf` on 2026-12-26. See [routing checks](05-genie.md#contextual-routing). Main and the retained phase branch remain unchanged.
+
 Phase 05 passed the owner-approved local checks on 2026-12-26 at `79dc23d`. Production remains paused. Hosted and paid model verification are outstanding. See [local evidence](05-genie.md#routed-chat-on-local-main).
 
 | Phase | Deliverable | Retained branch | Status |

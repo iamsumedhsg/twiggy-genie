@@ -38,6 +38,12 @@ Run all 15 Mohan steps on the deployed site, including the ₹300 limit, Hinglis
 
 ## Execution evidence
 
+### Contextual routing
+
+2026-12-26 on `genie/routed-chat` from local main `0f457c0`, tested `b5c60bf`. Owner confirmed Groq with the configured model. Reused the local setup and fixture environment below. Ran `npm.cmd run typecheck`, `npm.cmd run build` and the entry rerun command with TWIGGY_LIVE_SMOKE=0. Embedded PostgreSQL failed to read the Windows user in the sandbox. Reran with approval outside it. Migration, two seeds and verifications, and all 19 tests passed.
+
+In the shared history walkthrough at 390 and 1440 px, send “Aur batao” after “Make it two”. Muse received the expected ₹544 cart and returned a clarification. The router tests also covered a zero cart version, mixed messages and unknown input. Tool-free greetings, interrupted consent, externally edited carts, both MCP protocols and direct guardrail checks passed. No live models or deployment. This follow-up stays on its own branch.
+
 ### Entry rerun
 
 2026-12-26 on `phase/05-genie` from local main `e99cc0e`, with existing local package changes. The shared ancestor `87bd2e2` has passing Phase 04 production evidence in `git show 2ee22a4:implementation-plans/04-mcp.md`.

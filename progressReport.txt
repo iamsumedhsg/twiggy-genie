@@ -1,13 +1,13 @@
 Twiggy Genie progress report
 
 Current status
-Phase 05 passed the approved local handoff on phase/05-genie at code revision 79dc23d. Production remains paused.
+Phase 05 follow-up on genie/routed-chat passed local checks at b5c60bf. Main and phase/05-genie remain at 0f457c0. Production remains paused.
 
 Frontend progress
 Signed-in users with a saved profile can chat, see tool activity and cart updates, review dietary changes, and confirm or decline a preview. Discover still offers manual checkout.
 
 Verification and blockers
-Typecheck, production build and all 17 local tests passed using disposable PostgreSQL, MCP, fixture model servers and Edge. Vercel returned HTTP 503 DEPLOYMENT_PAUSED. Hosted and paid model checks were excluded by owner decision.
+Typecheck, production build and all 19 local tests passed using disposable PostgreSQL, MCP, fixture model servers and Edge. Hosted and paid model checks remain outstanding.
 
 Next session
 Keep Production paused. Before a future release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify live providers and hosted journeys with authorization.
@@ -102,3 +102,8 @@ Blockers and next steps: Fresh hosted Inspector and browser checks require an av
 Changes: Owner approved local-only implementation and merge. Added tool-free Groq chat, guarded Muse Ember commerce, shared session history, streaming, live cart, profile review and browser fixtures. Adapted the repository's existing commerce interpreter and persisted state to the local UI.
 Checks: Fixed optional cart handling and text encoding. Typecheck, build, migration, repeated seeds, verification, 17 tests at applicable widths and Git diff checks passed at 79dc23d. External MCP changes reached open chat and an intervening joke invalidated consent.
 Blockers and next steps: No local blocker. Retain phase/05-genie and fast-forward local main. No push, hosted deployment, live model test or shared database migration.
+
+2026-12-26 | Contextual Genie routing
+Changes: Created genie/routed-chat from local main. Kept the owner-confirmed Groq configuration. Separated routing from streaming and routed ambiguous follow-ups after commerce to Muse Ember.
+Checks: Typecheck, build, repeated seeds, 19 local tests and staged diff checks passed. The sandbox blocked Windows user lookup for PostgreSQL. The approved rerun succeeded.
+Blockers and next steps: No local blocker. Keep the branch separate for review. Verify live models and hosted flows when authorized.
