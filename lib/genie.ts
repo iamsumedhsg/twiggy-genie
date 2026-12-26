@@ -5,6 +5,7 @@ import { basketCard, menuCard, type ChatCard } from "./agents/cards";
 import { orderingServer } from "./mcp";
 import { interpret, recommend } from "./intent";
 import { family, invitation, nextRecommendation, shortlist } from "./agents/recommendations";
+import { namedQuantity } from "./agents/dialogue";
 import { Refusal, type View } from "./commerce";
 import type { Dish } from "./menu";
 
@@ -51,6 +52,8 @@ const venues = new Map(restaurants.map(({ id, name }) => [id, name.toLowerCase()
 const labels = new Map(
   dishes.map(({ id, name, restaurant_id }) => [id, { name: name.toLowerCase(), restaurant: restaurant_id }]),
 );
+const catalogueNames = new Set(dishes.flatMap(({name}) => [name.toLowerCase(), family(name).toLowerCase()]));
+export const quantityRequest = (message: string) => namedQuantity(message, catalogueNames);
 function explicitAdd(message: string) {
   const request = message.replace(noCheckout, "").replace(/\((D\d{4})\)/i, "$1");
   const match =
@@ -79,6 +82,7 @@ export async function respond(
   step: (s: string) => void,
   history: Exchange[],
   present: (card: ChatCard) => void,
+  discoveryOnly: boolean,
 ) {
   const client = new Client({ name: "Genie", version: "1" });
   const server = orderingServer(database(), owner);
@@ -129,7 +133,7 @@ export async function respond(
     if (state.draft?.stage === "preview") state.draft = { ...state.draft, stage: "cart" };
     if (previous.price && cap(previous.price) === cart.rules.spend) state.price = previous.price;
     const pending = previous.pending;
-    const searchOnly = !pending && previous.offeredSearch && yes.test(message);
+    const searchOnly = discoveryOnly || (!pending && previous.offeredSearch && yes.test(message));
     if (yes.test(message) && !searchOnly) {
       if (
         !pending ||
@@ -189,7 +193,8 @@ export async function respond(
       }
       return answer;
     }
-    const exactAdd = explicitAdd(message);
+    const exactAdd = !searchOnly && explicitAdd(message);
+    const namedItem = !searchOnly && quantityRequest(message);
     const draft = state.draft;
     const selected = choice(message, draft);
     const result = await interpret(
@@ -198,6 +203,8 @@ export async function respond(
         history: dialogue(history),
         language: state.language,
         offeredSearch: previous.offeredSearch,
+        dialogue: previous.dialogue,
+        searchOnly: !!searchOnly,
         drink: previous.drink,
         recommendation: previous.recommendation,
         receipt: {
@@ -224,7 +231,7 @@ export async function respond(
     const failed = !a || !result.extraction || signal.aborted;
     // Ignore evidence found only inside the exact dish label. A separate
     // declaration still goes through both the model and the literal parser.
-    if (exactAdd?.matches && exactAdd.name && result.extraction) {
+    if (exactAdd && exactAdd.matches && exactAdd.name && result.extraction) {
       const { name } = exactAdd;
       const outside = message.slice(0, message.search(/\badd /i));
       const keep = (evidence: string) => !name.includes(evidence) || outside.includes(evidence);
@@ -297,6 +304,7 @@ export async function respond(
       );
     const retry = previous.retry;
     const resume =
+      !searchOnly &&
       retry &&
       !noCheckout.test(message) &&
       retry.owner === owner &&
@@ -329,6 +337,23 @@ export async function respond(
       }
       // A literal add authorizes exactly one versioned edit, never a substitute or checkout.
       return await editCart(id, "add", 1, false);
+    }
+    if (namedItem) {
+      if (previous.version !== undefined && previous.version !== beforeVersion)
+        return hi ? "Cart badal gaya hai. Pehle check kar lo." : "Your cart changed. Please review it first.";
+      const displayed = previous.dialogue?.expecting === "suggestion" ? state.selected?.filter(id => {
+        const label = labels.get(id)?.name;
+        return label && (label === namedItem.name || family(label) === namedItem.name);
+      }) : undefined;
+      const match = displayed?.length === 1 ? displayed[0] : undefined;
+      if (match) return await editCart(match, "add", namedItem.quantity, false);
+      a.action = "add";
+      a.quantity = namedItem.quantity;
+      a.restaurantName = null;
+      a.requestPreview = false;
+      a.another = false;
+      a.destination = null;
+      a.filters = { ...a.filters, text: namedItem.name };
     }
     const review =
       /\b(preview|checkout|review|order|place|mangwao|mangao)\b/i.test(message) &&
@@ -438,7 +463,7 @@ export async function respond(
       a.restaurantName = named[3];
     }
     const proposed = filters.parse(
-      resumeDraft && draft
+      namedItem ? { text: namedItem.name } : resumeDraft && draft
         ? { ...draft.filters, text: selected ?? draft.dish }
         : broad || recommendation
           ? { cuisine: meal?.[1] }
@@ -463,6 +488,8 @@ export async function respond(
     }
     if (limits.spend) delete proposed.maxPrice;
     if (limits.minutes) delete proposed.maxEta;
+    if (a.cravings.includes("tangy") && !a.cravings.includes("spicy") && !openSpicy)
+      delete proposed.minSpice;
     if (a.action === "suggest" && (a.another || a.cravings.length)) {
       if (proposed.text && (!explicit(proposed.text) ||
           ![...labels.values()].some(d => d.name.includes(proposed.text!.toLowerCase()))))
@@ -510,7 +537,7 @@ export async function respond(
           restaurantName: null,
         }
       : {
-          action: dessertPlaces
+          action: searchOnly ? ("suggest" as const) : dessertPlaces
             ? ("list" as const)
             : openSpicy && /^(order|find|suggest|show)/i.test(message)
               ? ("suggest" as const)
@@ -520,7 +547,7 @@ export async function respond(
           restaurantName:
             !categoryOnly && (resumeDraft || explicit(a.restaurantName)) ? a.restaurantName : null,
           filters: proposed,
-          checkout: resumeDraft && draft ? draft.checkout : review && a.requestPreview,
+          checkout: !searchOnly && (resumeDraft && draft ? draft.checkout : review && a.requestPreview),
         };
     const { action, quantity } = plan;
     const useCentre =
@@ -545,6 +572,7 @@ export async function respond(
       return choose + save;
     if (
       action === "add" &&
+      !namedItem &&
       !resumeDraft &&
       !resume &&
       !/\b(add|order|liye|karo|daal|kar do)\b/i.test(message)
@@ -594,7 +622,7 @@ export async function respond(
     }
     if (action === "preview" && !cart.items.length) return "Which dish would you like to order?" + save;
     if (action === "preview" && !review && !resumePreview) return "Please request an order preview." + save;
-    if (["add", "set", "remove", "swap"].includes(action) && !resume && !resumeDraft) {
+    if (["add", "set", "remove", "swap"].includes(action) && !namedItem && !resume && !resumeDraft) {
       if (
         !/\b(add|order|swap|replace|make|set|change|remove|delete|increase|reduce|liye|karo|daal|hata|kar do)\b/i.test(
           message,
@@ -738,9 +766,14 @@ export async function respond(
         if (memory.cravings.includes("drink"))
           return (hi ? "Koi matching drink nahi mili. Khaane mein kya pasand hai?"
             : "I couldn't find a matching drink. What kind of food would you like instead?") + save;
-        if (memory.cravings.length || memory.rejected.length)
-          return (hi ? "In limits mein aur koi match nahi mila. Kuch alag try karein?"
-            : "No other match fits those preferences. What else are you in the mood for?") + save;
+        if (memory.cravings.length || memory.rejected.length) {
+          const constraints = [
+            cart.rules.spend && limit, cart.rules.minutes && cart.rules.minutes + " min",
+            profile.diet, ...profile.allergens, ...cart.rules.diets, ...cart.rules.allergens,
+          ].filter(Boolean).join(" · ");
+          return hi ? "Aur koi match nahi mila (" + constraints + "). Kya badalna chahoge?"
+            : "No other match fits these preferences (" + constraints + "). What would you like to change?";
+        }
       }
       if (!candidates.length) {
         let reason = "No matching dish within your restrictions.";

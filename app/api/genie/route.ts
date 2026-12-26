@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { ChatCard } from "../../../lib/agents/cards";
 import { database } from "../../../lib/db";
 import { currentSession, json } from "../../../lib/session";
-import { no, respond, yes } from "../../../lib/genie";
+import { no, quantityRequest, respond, yes } from "../../../lib/genie";
+import { rememberTurn, resolveAnswer } from "../../../lib/agents/dialogue";
 import { converse } from "../../../lib/intent";
 import { routeChat } from "../../../lib/agents/router";
 import { casualReply } from "../../../lib/agents/casual";
@@ -100,12 +101,14 @@ export async function POST(req: Request) {
       let card: ChatCard | undefined;
       let streamed = false;
       try {
-        const decision = yes.test(message) || no.test(message)
-          ? { intent: "shopping" as const, language: claim.previous.language ?? "English" }
+        const direct = yes.test(message) || no.test(message);
+        const decision = direct || quantityRequest(message)
+          ? { intent: "shopping" as const, language: claim.previous.language ?? "English",
+              resolution: resolveAnswer(claim.previous, direct ? (yes.test(message) ? "accept" : "decline") : "other") }
           : await routeChat(message, claim.previous, claim.history, signal);
         state.language = decision.language;
         state.intent = decision.intent;
-        if (decision.intent !== "shopping") {
+        if (decision.resolution === "dismiss" || decision.resolution === "specify" || decision.intent !== "shopping") {
           // Keep the same selection and constraints across small talk. Never
           // carry checkout consent or a suggested address into a later turn.
           state.price = claim.previous.price;
@@ -115,17 +118,27 @@ export async function POST(req: Request) {
             delete state.draft.suggestedCentre;
             if (state.draft.stage === "preview") state.draft.stage = "cart";
           }
-          if (decision.intent === "casual") {
+          const hi = state.language === "Hinglish";
+          if (decision.resolution === "dismiss") {
+            text = hi ? "Theek hai." : "No problem.";
+          } else if (decision.resolution === "specify") {
+            text = claim.previous.pending
+              ? (hi ? "Order place nahi hua. Naya preview maango, phir “yes” bolo."
+                : "No order placed. Request a fresh preview and reply “yes” to confirm.")
+              : claim.previous.dialogue?.expecting === "choice"
+              ? (hi ? "Kaunsa option chahiye?" : "Which option would you like?")
+              : (hi ? "Cart mein daalne ke liye “add it” bol sakte ho." : "Say “add it” to put that suggestion in your cart.");
+          } else if (decision.intent === "casual") {
             text = await casualReply(owner, message, claim.history, state.language, signal, part => {
               streamed = true;
               send({ part });
             });
-          } else {
+          } else if (decision.intent === "food" || decision.intent === "ambiguous") {
             const reply = await converse(owner, message, claim.history, decision.intent, state.language, signal);
             state.offeredSearch = reply.offeredSearch;
             state.drink = reply.drink && reply.offeredSearch;
             text = reply.reply;
-          }
+          } else throw Error("Unexpected dialogue state");
         } else text = await respond(
           owner,
           message,
@@ -139,7 +152,13 @@ export async function POST(req: Request) {
           },
           claim.history,
           result => { card = result; },
+          decision.resolution === "search",
         );
+        const topic = decision.resolution === "search" && claim.previous.offeredSearch
+          ? claim.previous.dialogue?.topic ?? message : message;
+        state.dialogue = rememberTurn(state, topic, text, card);
+        if (decision.resolution === "specify" && claim.previous.dialogue?.expecting === "choice")
+          state.dialogue = { ...claim.previous.dialogue, prompt: text };
       } catch (error) {
         card = undefined;
         if (streamed) send({ discard: true });

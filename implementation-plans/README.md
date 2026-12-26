@@ -1,5 +1,7 @@
 # Twiggy Genie implementation tracker
 
+Phase 05 [dialogue management](05-dialogue.md) is in progress on `genie/routed-chat` from `59aaf76`. Keep Production paused.
+
 Phase 05 [conversational routing](05-genie.md#conversational-routing) passed all 23 local tests on `genie/routed-chat` at `2b4dd28` on 2026-12-26. Live model checks used synthetic accounts. Production remains paused.
 
 Phase 05 [contextual recommendations](05-genie.md#contextual-recommendations) on `genie/routed-chat` passed 23 local tests at `1b6b3ae` on 2026-12-26. A live Groq and Muse exchange also passed using a disposable account. Production remains paused.

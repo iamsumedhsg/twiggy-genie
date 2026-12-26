@@ -25,14 +25,17 @@ export function payload(role: Role, model: string, message: string, context: obj
         content:
           prompts[role] +
           (role === "recommend_v1" ? "" : role === "plan_action_v1"
-            ? ` Use suggest for cravings or requests for alternatives. If context.offeredSearch is true and
+            ? ` Use suggest for cravings or requests for alternatives. When context.searchOnly is true,
+resolve the search from context.dialogue.topic if the message is just an affirmative. Preserve the craving,
+never treat an affirmative as a new dish, edit or order. If context.offeredSearch is true and
 the user accepts a search (even with a new price limit), suggest using the food preference from history.
 Never add a dish or place an order for such a reply. another=true ONLY if the user rejects
 the last suggestion or requests a different one ("nhi kuch aur", "something else", "not that").
 Never interpret rejection as a cart edit. Return cravings as an array of taste/meal preferences, [] if none.
 Always include "drink" for beverages, including "peene" and follow-ups to drink requests. Include "cold" too for a cold drink.
 Garam means warm food, not spicy. Thanda means cold, halka light, meetha sweet, pet bhar filling,
-chatpata tangy or spicy. Use context for implied cravings and language. Never put these preferences
+Chatpata means tangy OR spicy: use just ["tangy"] without minSpice unless the user explicitly asks for high spice.
+Use context for implied cravings and language. Never put these preferences
 or generic words like "something" into filters.text. Use only newly requested filters for alternatives.`
             : " Delivery addresses and neighbourhoods are not safety restrictions. Leave unresolved empty for them.") +
           (role === "plan_action_v1"

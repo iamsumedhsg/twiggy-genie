@@ -19,6 +19,11 @@ const draftSchema = z.strictObject({
 });
 export type Draft = z.infer<typeof draftSchema>;
 const stateSchema = z.strictObject({
+  dialogue: z.strictObject({
+    topic: z.string().max(800),
+    prompt: z.string().max(480).optional(),
+    expecting: z.enum(["none", "search", "choice", "suggestion", "clarification", "checkout", "second"]),
+  }).optional(),
   intent: z.enum(["casual", "food", "shopping", "ambiguous"]).optional(),
   offeredSearch: z.boolean().optional(),
   drink: z.boolean().optional(),

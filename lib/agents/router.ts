@@ -2,10 +2,12 @@
 import { dialogue, type Exchange } from "./receipt";
 import { safety } from "./reconcile";
 import type { State } from "./state";
+import { resolveAnswer } from "./dialogue";
 
 const decision = z.strictObject({
   intent: z.enum(["casual", "food", "shopping", "ambiguous"]),
   language: z.enum(["English", "Hinglish"]),
+  answer: z.enum(["accept", "decline", "search", "other"]),
 });
 const completion = z.object({
   choices: z.tuple([z.object({
@@ -15,7 +17,13 @@ const completion = z.object({
 });
 
 const instructions = `Classify the current message in its conversation. Output ONLY a JSON object with
-"intent" (casual, food, shopping, ambiguous) and "language" (English or Hinglish).
+"intent" (casual, food, shopping, ambiguous), "language" (English or Hinglish) and "answer" (accept, decline, search, other).
+Resolve the user's response to context.dialogue BEFORE choosing intent. "accept" means an affirmative
+answer to the last question in any language (bilkul, sure, sounds good). "decline" is a simple refusal.
+Use "search" for a direct invitation to find food or request for ideas, including "toh kuch chatpata ho jaye",
+"toh batao kuch chatpata" and accepting a lookup with constraints. Do not ask permission for these.
+Use "other" for a new topic, explicit cart/order actions and named quantities like "ek pav bhaji".
+Named quantity plus dish is shopping. Never treat a plain affirmative as ordering consent.
 Use Hinglish for Hindi, Roman Hindi or mixed Hindi/English. Use prior language for neutral fragments.
 casual: social talk, jokes, life, mood or weather. Heat, rain or cold alone never means a food request,
 even after shopping. "aaj badi garmi hai" is casual.
@@ -42,11 +50,12 @@ export function needsSafetyReview(message: string) {
 export async function routeChat(message: string, previous: State, history: Exchange[], signal: AbortSignal) {
   const { GROQ_API_KEY: key, GROQ_BASE_URL: base, GROQ_MODEL: model } = process.env;
   const language = previous.language ?? "English";
-  if (needsSafetyReview(message)) return {intent: "shopping", language} as const;
+  if (needsSafetyReview(message)) return {intent: "shopping", language, resolution: "normal"} as const;
   try {
     if (!key || !base || !model) throw Error("Missing classifier configuration");
     const context = {
       history: dialogue(history), language, priorIntent: previous.intent,
+      dialogue: previous.dialogue,
       offeredSearch: previous.offeredSearch, pendingCheckout: !!previous.pending,
       selected: previous.selected, question: previous.question,
     };
@@ -63,9 +72,14 @@ export async function routeChat(message: string, previous: State, history: Excha
       }),
     });
     if (!response.ok) throw Error("Classifier unavailable");
-    return parseDecision(await response.json());
+    const parsed = parseDecision(await response.json());
+    // Exact checkout replies were handled by the route before classification.
+    // An inferred affirmative must never inherit that authority.
+    const resolution = previous.pending && parsed.answer === "accept"
+      ? "specify" : resolveAnswer(previous, parsed.answer);
+    return { ...parsed, resolution, intent: resolution === "search" ? "shopping" as const : parsed.intent };
   } catch {
     signal.throwIfAborted();
-    return {intent: "ambiguous", language} as const;
+    return {intent: "ambiguous", language, resolution: "normal"} as const;
   }
 }
