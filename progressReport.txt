@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phases 01 through 08 complete. Production runs e821956 from phase/08-genie-memory at https://twiggy-genie-iota-tawny.vercel.app/genie.
+Phases 01 through 08 complete. Local Genie fixes are on fix/genie-cart-regressions from 56c60f4, including the earlier location and review changes. Production remains at e821956.
 
 Frontend progress
-The draft receipt separates pending requests and delivery details from actual cart totals. Voice and text share the same memory and order confirmations.
+Genie reports remaining budget and delivery time, suggests eligible replacements without editing the cart, and distinguishes an explicit add from checkout. A refused quantity returns to its saved value. A newer cart retires the old refusal. City-centre corrections and Profile guidance remain available.
 
 Verification and blockers
-Clean build, three scoring and 26 application tests, twelve hosted browser checks, both Inspector identities, text, voice and stale consent checks passed. No release blocker. Production relies on provider billing and has no in-app AI quota.
+At e5c3cdb the clean local checkout passed typecheck, build, disposable PostgreSQL checks, three scoring tests and 57 application tests. No local blocker. The configured models and Production have not been tested for this branch.
 
 Next session
-No planned phases remain. Monitor prepaid usage at the provider. The historical application ledger no longer tracks Production spend.
+Before a separately authorized release, verify the exact prompts with configured models on isolated data and repeat the Phase 08 release checks. Keep the accepted Phase 08 handoff unchanged.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -126,3 +126,14 @@ Changes: Added login-scoped drafts with four completed pairs, a 30-minute idle r
 Checks: Phase 07 entry passed after restoring the missing model settings. Verified the clean build, database, 29 local tests, 12 hosted checks, Inspector, text, voice, session isolation, logout and stale consent. Whitefield returned three Dal Makhani options under ₹300. The unchanged dataset and secret scan passed.
 Blockers: None. The idle window hides expired turns immediately and removes them on the next message. Logout deletes linked turns. The voice check used generated speech in Edge.
 Next: Retain phase/08-genie-memory at handoff. Monitor the provider for actual charges. See implementation-plans/08-genie-memory.md for commands and evidence.
+
+2026-12-26 | Local Genie bug fixes
+Changes: Preserved literal delivery wording, recognized city-centre labels and offered the saved centre after “order it to benguluru”. A direct “continue” accepts the offered location only when the city-only profile and cart version still match. Unique displayed dish names resolve to their IDs. Narrow cart reviews bypass hypothetical limit parsing after dismissing previous chat consent.
+Checks: The accepted baseline passed 29 local tests. Six new cases failed on the original build. Added a separate locality guard and reran npm.cmd run typecheck and npm.cmd test. The build, disposable database migration and double seed, three scoring tests and 33 application tests passed with a local model fixture. At 390 and 1440 px, the saved Bengaluru profile resumed a single D2118 preview under the ₹299 ceiling. Reviewing D0008 returned ₹286 and left no usable confirmation. No real orders or deployment. git diff --check passed and the dataset was unchanged.
+Blockers: None for local verification. Hosted behavior remains untested for these fixes.
+Next: Keep changes on fix/genie-location-cart-review pending release instructions.
+
+2026-12-26 | Genie cart regression fixes
+Created fix/genie-cart-regressions at 56c60f4. Committed the earlier related changes and the planned fixes locally, excluding temp/. Separated advice from rule changes, verified order amounts, scoped checkout refusals, checked named dish IDs, bound milk to dairy and corrected manual quantity and feedback recovery.
+Both local baselines passed after moving temporary files to D: due to low disk space on C:. Reproduced the reported failures before editing application behavior. Fixed a second negation check, a test locator, a multi-line fixture and a missing test helper binding. The clean e5c3cdb run passed typecheck, production build, double seed and preservation checks, three scoring tests and all 57 application tests. Both widths passed the chat and manual journeys. The new cases placed zero orders. Git whitespace and dataset checks passed.
+No outstanding local blocker. Before release, verify the configured models on isolated data and repeat the Phase 08 hosted checks. No push, merge or deployment. See implementation-plans/genie-cart-regressions.md for commands and evidence.

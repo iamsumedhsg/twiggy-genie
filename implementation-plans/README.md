@@ -13,6 +13,10 @@ Phases 01–08 are complete. Session receipts and compound requests passed at `e
 | 07 | [Optional browser voice](07-voice.md) | `phase/07-voice` | Complete, tested at `dc3cc57`. [Production evidence](07-voice.md#2026-12-26-production-verification) |
 | 08 | [Genie session receipt and compound orders](08-genie-memory.md) | `phase/08-genie-memory` | Complete, tested at `e821956`. [Production evidence](08-genie-memory.md#2026-12-26-local-and-production-verification) |
 
+### Local follow-up
+
+[Genie cart advice, edits and dietary refusals](genie-cart-regressions.md#local-result) passed both baselines and all 60 local checks at `e5c3cdb` on `fix/genie-cart-regressions` on 2026-12-26. Configured-model and hosted checks remain pending before release. The accepted Phase 08 handoff is unchanged.
+
 ### Branch and handoff checks
 
 1. **Save the existing foundation.** After the owner commits the verified foundation on `main`, use `git branch phase/01-foundation <initial-commit>` to preserve that exact version. Verify both refs with `git rev-parse`. Completed locally at `a409909`.
