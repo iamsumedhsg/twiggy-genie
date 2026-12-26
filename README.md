@@ -92,6 +92,8 @@ The local chat specs use a streaming fixture on port 3176 and real MCP and Postg
 
 ### Hosted acceptance
 
+Set `TWIGGY_RECEIPT_LIVE=1` for the paid receipt walkthrough and run `npm run test:production -- tests/receipt-live.spec.ts`. It uses fresh accounts, exercises both widths, updates a synthetic Whitefield profile, changes the requested quantity, selects a listed match after reload and declines both previews. The other hosted smoke tests skip this journey by default.
+
 For hosted acceptance, set `BROWSER_CHANNEL=msedge` on Windows and point `INSPECTOR_CLI` at the absolute path to `clients/cli/build/index.js` inside the installed Inspector 2.13.0 package. Run `node scripts/inspector.mjs "$env:INSPECTOR_CLI"` in PowerShell to check both token types and live cart updates. With an approved Production allowance, run `node scripts/mohan.mjs` for the paid English and Hinglish walkthrough at both widths. It creates simulated orders, waits for preparation, reloads during a turn and compares the final cart through the SDK and Inspector. Without `INSPECTOR_CLI` the Mohan runner checks only the SDK.
 
 The optional native voice check uses Windows PowerShell, an English system voice and Edge with speech recognition from an audio track. It blocks microphone permission and sends generated phrases through the browser's real recognition service. This creates synthetic accounts and simulated orders on Production and uses model credits for previews. Run only within an approved allowance.

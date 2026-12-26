@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phases 01 through 07 complete. Production runs dc3cc57 from phase/07-voice at https://twiggy-genie-iota-tawny.vercel.app/signup.
+Phases 01 through 08 complete. Production runs e821956 from phase/08-genie-memory at https://twiggy-genie-iota-tawny.vercel.app/genie.
 
 Frontend progress
-Genie supports one spoken message at a time, live transcripts, optional spoken replies and typed fallback. Voice and text share the existing chat, cart and order confirmations.
+The draft receipt separates pending requests and delivery details from actual cart totals. Voice and text share the same memory and order confirmations.
 
 Verification and blockers
-Three scorer tests, 24 local application tests, ten hosted tests, Inspector and both text and voice walkthroughs passed at 390 and 1440 px. Native Edge recognition used generated audio. Physical microphones and handsets remain unverified. The Phase 07 entry rerun passed 34/40 with zero observed stored violations and used ₹4.904841 of its separate ₹10 allowance. The published Phase 06 run remains in eval-results.md. Production held or spent ₹24.048524 of ₹25.
+Clean build, three scoring and 26 application tests, twelve hosted browser checks, both Inspector identities, text, voice and stale consent checks passed. No release blocker. Production relies on provider billing and has no in-app AI quota.
 
 Next session
-No planned phases remain. Check the cumulative Production ledger before any further paid walkthrough. The remaining ₹0.951476 may be insufficient for a full reservation. Manual checkout remains available.
+No planned phases remain. Monitor prepaid usage at the provider. The historical application ledger no longer tracks Production spend.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -120,3 +120,9 @@ Added opt-in recognition, transcript, playback and typed recovery on phase/07-vo
 Reran Phase 06 checks and all 40 original intents before implementation. At dc3cc57, typecheck, production build, double seed and preservation checks, 27 local tests, ten hosted tests, Inspector and both Mohan walkthroughs passed. At both widths native Edge recognition refused early consent, placed one ₹272 order after preview and kept eight items after a ₹2,176 decline.
 An initial concurrent consent check reached the Production reservation limit. Rerunning sequentially passed with the same cap. Offline and fake-device preflight was unreliable, so the native check used generated audio tracks. See implementation-plans/07-voice.md for evidence and device limitations.
 All planned phases are complete. Retain phase/07-voice locally and publish only main. Check available credit before further model calls.
+
+2026-12-26 | Phase 08 session receipt and compound orders
+Changes: Added login-scoped drafts with four completed pairs, a 30-minute idle reset and a live receipt. Named orders resolve before preview. Ambiguous dishes require selection and different locations require a Profile update. Removed Production AI quotas at the owner's request. Applied migration 005 without reseeding and deployed e821956.
+Checks: Phase 07 entry passed after restoring the missing model settings. Verified the clean build, database, 29 local tests, 12 hosted checks, Inspector, text, voice, session isolation, logout and stale consent. Whitefield returned three Dal Makhani options under ₹300. The unchanged dataset and secret scan passed.
+Blockers: None. The idle window hides expired turns immediately and removes them on the next message. Logout deletes linked turns. The voice check used generated speech in Edge.
+Next: Retain phase/08-genie-memory at handoff. Monitor the provider for actual charges. See implementation-plans/08-genie-memory.md for commands and evidence.
