@@ -1,5 +1,15 @@
 # Genie dialogue management
 
+## Contextual suggestions, 2026-12-27
+
+This Phase 05 follow-up on `genie/routed-chat` starts from `525cea4`. The owner requested fixture models with real PostgreSQL and MCP. A mood hint now authorizes discovery only. Ordinary social conversation stays tool-free. Preserve the eight existing MCP contracts. Keep Production paused.
+
+At /signup create a Bengaluru Jain profile with a peanut allergy. At /genie send “Budget under 150 rupees”, “mujhe bhuk la rahi hai zor se”, “haan find something under 300”, reload, then send “nhi kuch aurr dikhao”. Verify strict caps of ₹149 and ₹299, distinct eligible alternatives with prices and ETAs, and no cart or order changes. “woh wala” with multiple choices must ask which dish. “dusra wala” selects the second displayed ID. Separately check a single matching family with alternatives, a party size corrected from four to six, Hindi mild food suggestions, and “do kar do” after selecting one dish.
+
+Tested `0197124` using the existing installation, `npm.cmd run typecheck`, `npm.cmd run build` and the [entry rerun](05-genie.md#entry-rerun) with TWIGGY_LIVE_SMOKE=0. Disposable PostgreSQL migration, two seeds and verifications, all 31 tests in 2.1 minutes and Git diff checks passed. Edge covered both 390 and 1440 px for shared history, MCP and checkout. The walkthrough above passed including a malicious hint proposal, no implicit edit, the corrected party size and an explicit quantity update. Fixed missing extractor context, named quantity language and lost per-item feedback after initial failures. Corrected tests for two eligible results and retained formal tone. No live calls or deployment. Model fixtures exercise the application with expected or hostile model responses. They cannot establish live recognition or tone quality. Temperature and sharing suitability are inferred from menu labels.
+
+## Earlier dialogue work
+
 This follow-up stays in Phase 05 on `genie/routed-chat`. Start from the [verified router](05-genie.md#conversational-routing). Preserve the existing eight MCP tools and server checks in PRD R5 and R6.
 
 ## Implementation sequence

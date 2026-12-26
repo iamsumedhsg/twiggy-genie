@@ -1,5 +1,7 @@
 # Twiggy Genie implementation tracker
 
+Phase 05 [contextual suggestions](05-dialogue.md) passed 31 local tests at `0197124` on `genie/routed-chat` on 2026-12-27. Owner selected fixture models with real PostgreSQL and MCP. Production remains paused.
+
 Phase 05 [dialogue management](05-dialogue.md) passed 28 local tests at `6179cda` on `genie/routed-chat` on 2026-12-26. Live checks covered the corrected invitation and craving separately. Search acceptance after reload passed with fixtures only. Keep Production paused.
 
 Phase 05 [conversational routing](05-genie.md#conversational-routing) passed all 23 local tests on `genie/routed-chat` at `2b4dd28` on 2026-12-26. Live model checks used synthetic accounts. Production remains paused.
