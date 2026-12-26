@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-On implement/mcp, Phase 04 application code 87bd2e2 is available for local Kiro testing. The retained phase/04-mcp branch records acceptance. This local check does not establish the current Production revision.
+UI follow-up on ui/pantry-layout at bb342d2, based on local main cb5aabc. No phase advancement or deployment.
 
 Frontend progress
-Accounts, profiles, tokens, manual catalogue search, saved carts, limits, checkout, tracking and cancellation are interactive. Genie chat remains disabled.
+Pantry chat shell (disabled), restaurant discovery, settings, orders and account styling are ready for review. Cart and checkout remain available in Discover.
 
 Verification and blockers
-Neon migration and catalogue verification, six local checks and four live Edge journeys passed. No Phase 03 blocker.
+Typecheck, production build and all 13 local tests passed using disposable PostgreSQL and Edge. No UI blocker.
 
 Next session
-Verify the twiggy-local connection inside Kiro with a disposable token.
+Review the layout branch before integration. Kiro verification remains separate.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -69,3 +69,9 @@ Next: Retain phase/03-commerce at handoff. Phase 04 remote MCP in a separate ses
 
 2026-12-26 | Local Kiro verification setup on implement/mcp
 Added workspace MCP settings and scripts/kiro-local.mjs. Corrected the migration environment after the separate database check failed. Embedded PostgreSQL required running outside the sandbox. Migration, seed and verification passed. Local HTTP initialization, discovery of eight tools and view_cart passed on port 3174. No Production changes. Kiro IDE approval and chat verification are pending. Restart Kiro with TWIGGY_LOCAL_TOKEN for this temporary database.
+
+2026-12-26 | Pantry UI on ui/pantry-layout
+Changes: Used the three layout sketches and HTML palette and fonts. Added responsive navigation, three-dish paging, saved city results and settings with profile, MCP and recent orders. Preserved the local main chat-disabled behavior.
+Checks: npm.cmd run typecheck and npm.cmd run build passed. With BROWSER_CHANNEL=msedge, node scripts/test-database.mjs --accounts passed migrations, two seed and verification cycles, preservation and 13 tests. Reviewed 390 and 1440 px screenshots. Reserved space for mobile navigation and repeated the suite including order history navigation.
+Blockers: None for local UI. Production and main unchanged.
+Next: Review bb342d2 before integration. Keep chat disabled on this baseline.

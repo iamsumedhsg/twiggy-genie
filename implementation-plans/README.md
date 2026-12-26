@@ -12,6 +12,12 @@ Phase 03 passed at `c530f35` on [Production](https://twiggy-genie-iota-tawny.ver
 | 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Pending |
 | 07 | [Optional browser voice](07-voice.md) | `phase/07-voice` | Optional after R1–R8 |
 
+### Pantry layout follow-up
+
+On 2026-12-26, `ui/pantry-layout` at `bb342d2` passed local checks on the owner's selected local main baseline `cb5aabc`. Chat remains disabled. This UI review does not advance a phase.
+
+Run `npm.cmd ci`, `npm.cmd run typecheck`, `npm.cmd run build`, then `$env:BROWSER_CHANNEL='msedge'; node scripts/test-database.mjs --accounts` with Edge installed. The runner supplies DATABASE_URL and TOKEN_KEY, migrates disposable PostgreSQL, seeds and verifies twice and starts Next on loopback port 3174. At 390 and 1440 px, sign up at /signup, save a profile, check disabled chat, browse Discover, page through dishes, open the cart, then review Profile and return to Chat. All 13 tests passed including checkout, order history links, consent, token isolation and both MCP protocol versions. Reviewed screenshots in test-results. No deployment.
+
 ### Branch and handoff checks
 
 1. **Save the existing foundation.** After the owner commits the verified foundation on `main`, use `git branch phase/01-foundation <initial-commit>` to preserve that exact version. Verify both refs with `git rev-parse`. Completed locally at `a409909`.
