@@ -38,6 +38,12 @@ Run all 15 Mohan steps on the deployed site, including the ₹300 limit, Hinglis
 
 ## Execution evidence
 
+### Muse stream fix
+
+2026-12-26 on `genie/routed-chat` at `b2d78c3`. Owner authorized six Muse requests. Ran three pairs using the configured AICredits models and the protocol payload and decoder with empty history and a synthetic Bengaluru vegetarian cart. The first pair failed parsing despite HTTP 200. The second showed a repeated empty tool finish marker. After the fix both decoded correctly with strict spend below ₹150 and a suggestion at spice level 4 or higher. No live account data or order tools used.
+
+Ran `npm.cmd run typecheck`, `npm.cmd run build` and the isolated entry command below with TWIGGY_LIVE_SMOKE=0. Repeated seeds and all 22 tests passed. At /genie on a new vegetarian Bengaluru account send “hello”, “baaris ho rahi hai”, then “toh kuch chatpata under 150 rupees”. Fixture streams with real MCP returned the expected tool-free first two replies, then a spicy recommendation below ₹150, limit ₹149, empty cart and no orders. Additional tool calls and text after finish still failed validation. Live Groq and hosted journeys unverified.
+
 ### Inline chat
 
 2026-12-26 on `genie/routed-chat`, tested `65e9e60`. Follow the local setup below with Framer Motion from the lockfile. Ran `npm.cmd run typecheck`, `npm.cmd run build`, then the entry command with TWIGGY_LIVE_SMOKE=0 and approved local PostgreSQL access. First run passed 17/19. The preview actions fell below the visible thread at both widths. Moved scroll synchronization into the layout effect and included pending confirmation changes. Repeated checks passed all 19 with two seed verifications.

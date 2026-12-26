@@ -1,13 +1,13 @@
 Twiggy Genie progress report
 
 Current status
-Phase 05 inline chat on genie/routed-chat passed local checks at 65e9e60. Main and phase/05-genie remain at 0f457c0. Production remains paused.
+Phase 05 Muse stream fix on genie/routed-chat passed local checks at b2d78c3. Main and phase/05-genie remain at 0f457c0. Production remains paused.
 
 Frontend progress
 The centered composer moves down on first send. Chat shows tool activity, inline dish, cart, preview and order cards, guarded confirmation buttons and an expandable live cart. Discover still offers manual checkout.
 
 Verification and blockers
-Typecheck, production build and all 19 local tests passed using disposable PostgreSQL, MCP, fixture model servers and Edge. Hosted and paid model checks remain outstanding.
+Typecheck, build and 22 tests passed with disposable PostgreSQL, MCP, fixture models and Edge. Live Muse decoding verified on synthetic input. Hosted and full live chat checks remain outstanding.
 
 Next session
 Keep Production paused. Before a future release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify live providers and hosted journeys with authorization.
@@ -112,3 +112,8 @@ Blockers and next steps: No local blocker. Keep the branch separate for review. 
 Changes: Added Framer Motion, compact live cart and persisted result cards. Routed confirmation buttons through the existing server consent flow.
 Checks: Fixed offscreen preview actions after two browser failures. Typecheck, production build, database checks and all 19 tests passed. Reviewed mobile and desktop preview screenshots.
 Blockers and next steps: Local verification complete. Keep Production paused and verify hosted journeys and paid providers when authorized.
+
+2026-12-26 | Hinglish chat and live Muse diagnosis
+Changes: Recognize standalone rain comments and spicy Hinglish recommendations. Accept repeated empty Muse finish markers while rejecting appended actions or text.
+Checks: Used six authorized Muse calls with synthetic data. Reproduced and fixed both decoder failures. Typecheck, build, repeated seeds, all 22 tests and Git diff checks passed.
+Blockers and next steps: No local blocker. Keep Production paused. Full live browser verification requires separate authorization.
