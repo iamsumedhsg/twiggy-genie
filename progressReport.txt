@@ -1,7 +1,7 @@
 Twiggy Genie progress report
 
 Current status
-Phases 01 through 03 accepted. Production runs Phase 03 code c530f35 at https://twiggy-genie-iota-tawny.vercel.app/signup.
+On implement/mcp, Phase 04 application code 87bd2e2 is available for local Kiro testing. The retained phase/04-mcp branch records acceptance. This local check does not establish the current Production revision.
 
 Frontend progress
 Accounts, profiles, tokens, manual catalogue search, saved carts, limits, checkout, tracking and cancellation are interactive. Genie chat remains disabled.
@@ -10,7 +10,7 @@ Verification and blockers
 Neon migration and catalogue verification, six local checks and four live Edge journeys passed. No Phase 03 blocker.
 
 Next session
-Start Phase 04 on phase/04-mcp from accepted main in a separate session. Rerun Phase 03 checks with disposable PostgreSQL and dedicated live accounts before remote MCP work.
+Verify the twiggy-local connection inside Kiro with a disposable token.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -66,3 +66,6 @@ Changes: Branched phase/03-commerce from bee0019 after confirming the retained P
 Checks: Phase 02 entry passed locally and live. Corrected JSON imports and TypeScript inference. Typecheck, build and six local tests passed at b82fbf4. Production catalogue verification passed. Both checkout tests initially timed out after 240 seconds. Changed only the function region to Singapore at c530f35. All four live tests passed in 27.5 seconds, including stale recovery, warning acceptance, cancellation and separate high-value consent at both widths.
 Blockers: None. Production retains synthetic users and simulated orders. Keep destructive checks on disposable PostgreSQL.
 Next: Retain phase/03-commerce at handoff. Phase 04 remote MCP in a separate session.
+
+2026-12-26 | Local Kiro verification setup on implement/mcp
+Added workspace MCP settings and scripts/kiro-local.mjs. Corrected the migration environment after the separate database check failed. Embedded PostgreSQL required running outside the sandbox. Migration, seed and verification passed. Local HTTP initialization, discovery of eight tools and view_cart passed on port 3174. No Production changes. Kiro IDE approval and chat verification are pending. Restart Kiro with TWIGGY_LOCAL_TOKEN for this temporary database.

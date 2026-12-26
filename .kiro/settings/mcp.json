@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "twiggy-local": {
+      "url": "http://localhost:3174/mcp",
+      "headers": {
+        "Authorization": "Bearer ${TWIGGY_LOCAL_TOKEN}"
+      },
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
