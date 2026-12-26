@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { filters } from "../menu";
+import { cravings } from "./contracts";
 const dishId = z.string().regex(/^D\d{4}$/);
 const version = z.int().nonnegative();
 const draftSchema = z.strictObject({
@@ -18,6 +19,11 @@ const draftSchema = z.strictObject({
 });
 export type Draft = z.infer<typeof draftSchema>;
 const stateSchema = z.strictObject({
+  language: z.enum(["English", "Hinglish"]).optional(),
+  recommendation: z.strictObject({
+    cravings, filters, rejected: z.array(z.string().max(100)).max(100),
+    offered: z.string().max(100).optional(),
+  }).optional(),
   draft: draftSchema.optional(),
   roles: z.tuple([z.literal("extract_restrictions_v1"), z.literal("plan_action_v1")]),
   selected: z.array(dishId).max(5).optional(),

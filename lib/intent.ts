@@ -6,7 +6,7 @@ import { payload, decode, quote } from "./agents/protocol";
 import { operations, type Role } from "./agents/contracts";
 import type { z } from "zod";
 
-export async function interpret(message: string, context: object, signal: AbortSignal) {
+function provider(message: string, context: object, signal: AbortSignal) {
   const env = process.env;
   // The disposable eval/benchmark harness supplies rates and an explicit budget.
   // Hosted conversations never compete for the old singleton ledger.
@@ -41,6 +41,19 @@ export async function interpret(message: string, context: object, signal: AbortS
       },
     };
   };
+  return { prepare, metered, cap };
+}
+
+export async function recommend(message: string, context: object, signal: AbortSignal) {
+  const { prepare, metered, cap } = provider(message, context,
+    AbortSignal.any([signal, AbortSignal.timeout(8000)]));
+  const rank = prepare("recommend_v1", "AICREDITS_");
+  if (metered && !(await reservePair(database(), cap, rank.reserve, 0))) return;
+  return rank.run();
+}
+
+export async function interpret(message: string, context: object, signal: AbortSignal) {
+  const { prepare, metered, cap } = provider(message, context, signal);
   const extract = prepare("extract_restrictions_v1", "AICREDITS_EXTRACT_");
   const plan = prepare("plan_action_v1", "AICREDITS_");
   if (metered && !(await reservePair(database(), cap, extract.reserve, plan.reserve)))

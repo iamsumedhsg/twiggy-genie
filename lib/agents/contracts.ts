@@ -33,7 +33,10 @@ export const searchFiltersV1 = z.strictObject(
   },
 );
 const label = z.string().trim().min(1).max(100).nullable();
+export const cravings = z.array(z.enum(["warm", "cold", "light", "sweet", "filling", "spicy", "tangy"])).max(7);
 export const actionV1 = z.strictObject({
+  cravings,
+  another: z.boolean(),
   action: z.enum([
     "suggest",
     "list",
@@ -59,7 +62,13 @@ export const actionV1 = z.strictObject({
 });
 export type Action = z.infer<typeof actionV1>;
 export type Extraction = z.infer<typeof restrictionsV1>;
-export const operations = { extract_restrictions_v1: restrictionsV1, plan_action_v1: actionV1 };
+const recommend = z.strictObject({
+  id: z.string().regex(/^D\d{4}$/),
+  question: z.string().trim().min(1).max(140),
+});
+export const operations = {
+  extract_restrictions_v1: restrictionsV1, plan_action_v1: actionV1, recommend_v1: recommend,
+};
 export type Role = keyof typeof operations;
 
 export function parameters(role: Role) {

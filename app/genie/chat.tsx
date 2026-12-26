@@ -188,6 +188,11 @@ export default function Chat({ initial }: { initial: View }) {
           <div className="reply">{turn.card ? <ResultCard card={turn.card}/> :
             turn.text || <motion.span initial={false} animate={{opacity: reduced ? 1 : [.55,1,.55]}}
               transition={{duration: 1.5, repeat: Infinity}}>Thinking…</motion.span>}</div>
+          {turn === last && turn.card?.kind === "menu" && turn.card.canAdd &&
+            <div className="actions consent">
+              <button disabled={disabled || offline} value={turn.card.dishes[0].id}
+                onClick={event => void submit("Add " + event.currentTarget.value, undefined)}>Add to cart</button>
+            </div>}
           {turn === last && shown && <Consent second={!!cart.pending?.challenge}
             disabled={disabled} reply={message => void submit(message, shown)}/>}
         </motion.article>)}

@@ -10,9 +10,9 @@ export function basketCard({ items, total, eta }: Basket) {
   };
 }
 
-export function menuCard(dishes: Dish[], note: string) {
+export function menuCard(dishes: Dish[], note: string, canAdd = false) {
   return {
-    kind: "menu" as const, note,
+    kind: "menu" as const, note, canAdd,
     dishes: dishes.map(({ id, name, restaurant, price, rating, eta, spice_level, veg_type, allergens }) =>
       ({ id, name, restaurant, price, rating, eta, spice_level, veg_type, allergens })),
   };

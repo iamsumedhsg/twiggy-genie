@@ -3,7 +3,7 @@ import type { ChatCard } from "../../../lib/agents/cards";
 import { database } from "../../../lib/db";
 import { currentSession, json } from "../../../lib/session";
 import { respond } from "../../../lib/genie";
-import { routeChat } from "../../../lib/agents/router";
+import { languageFor, routeChat } from "../../../lib/agents/router";
 import { casualReply } from "../../../lib/agents/casual";
 import { readState, type State } from "../../../lib/agents/state";
 import { Refusal } from "../../../lib/commerce";
@@ -87,6 +87,8 @@ export async function POST(req: Request) {
       };
       const steps: string[] = [];
       const state: State = {
+        language: languageFor(message, claim.previous.language),
+        recommendation: claim.previous.recommendation,
         roles: claim.previous.roles,
         question: claim.previous.question,
         selected: claim.previous.selected,
@@ -107,7 +109,7 @@ export async function POST(req: Request) {
             delete state.draft.suggestedCentre;
             if (state.draft.stage === "preview") state.draft.stage = "cart";
           }
-          text = await casualReply(owner, message, claim.history, signal, part => {
+          text = await casualReply(owner, message, claim.history, state.language!, signal, part => {
             streamed = true;
             send({ part });
           });

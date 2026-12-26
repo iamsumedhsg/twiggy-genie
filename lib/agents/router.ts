@@ -1,5 +1,13 @@
 import type { State } from "./state";
 
+const hindi = new Set("aaj thand hai ho rahi garam kuch nhi nahi aur mujhe baarish baaris garmi kaise kya tum namaste shukriya dhanyavaad batao yaar haan chahiye mein karo toh".split(" "));
+const english = new Set("i my please want show me would like how are you tell thanks thank suggest something instead maybe later".split(" "));
+export function languageFor(input: string, prior: State["language"] = "English") {
+  const words = input.toLowerCase().split(/[^a-z]+/);
+  if (/\p{Script=Devanagari}/u.test(input) || words.some(word => hindi.has(word))) return "Hinglish";
+  return words.some(word => english.has(word)) ? "English" : prior;
+}
+
 // Match entire social utterances. A greeting followed by a request, a
 // pronoun, an amount, an answer to a question or unknown text stays with Muse.
 const social = [

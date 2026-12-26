@@ -3,7 +3,8 @@ import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { database } from "./db";
 import { basketCard, menuCard, type ChatCard } from "./agents/cards";
 import { orderingServer } from "./mcp";
-import { interpret } from "./intent";
+import { interpret, recommend } from "./intent";
+import { family, invitation, nextRecommendation, shortlist } from "./agents/recommendations";
 import { Refusal, type View } from "./commerce";
 import type { Dish } from "./menu";
 
@@ -194,6 +195,8 @@ export async function respond(
       message,
       {
         history: dialogue(history),
+        language: state.language,
+        recommendation: previous.recommendation,
         receipt: {
           request: draft && { ...draft, destination: draft.destination ? "requested" : undefined },
           city: profile.city,
@@ -233,7 +236,8 @@ export async function respond(
       problem,
       perItem,
     } = reconcile(message, cart.rules, result.extraction, failed);
-    const hi = /\b(haan|tak|theek|liye|chahiye|nahi|mein|karo|chatpata|kuch)\b/i.test(message) || !!a?.hinglish;
+    if (a?.hinglish) state.language = "Hinglish";
+    const hi = state.language === "Hinglish";
     const choose = hi ? "Kaunsi dish chahiye?" : "Which dish do you mean?";
     if (question && state.question !== "diet") state.question = question;
     let save = "";
@@ -325,8 +329,11 @@ export async function respond(
     const review =
       /\b(preview|checkout|review|order|place|mangwao|mangao)\b/i.test(message) &&
       !/[?]|\b(not|no|mat|don['’]t)\b/i.test(message);
-    const chatpata = /\bkuch (?:chatpata|teekha|tikha)\b/i.test(message);
-    const openSpicy = chatpata || /\b(?:something|anything) spicy\b/i.test(message);
+    const openSpicy = /\b(?:something|anything) spicy\b/i.test(message);
+    if (a.another || (a.cravings.length && a.action === "clarify")) {
+      a.action = "suggest";
+      a.requestPreview = false;
+    }
     const milder = /\b(?:swap|replace)\b.*\b(?:less spicy|milder)\b/i.test(message);
     if (/^(?:suggest |find |get me )?(?:something|anything)(?: nice| good| tasty)?[.!? ]*$/i.test(message))
       return "What dish or cuisine would you like?" + save;
@@ -450,6 +457,11 @@ export async function respond(
     }
     if (limits.spend) delete proposed.maxPrice;
     if (limits.minutes) delete proposed.maxEta;
+    if (a.action === "suggest" && (a.another || a.cravings.length)) {
+      if (proposed.text && (!explicit(proposed.text) ||
+          ![...labels.values()].some(d => d.name.includes(proposed.text!.toLowerCase()))))
+        delete proposed.text;
+    }
     if (openSpicy) {
       proposed.minSpice = 4;
       delete proposed.maxSpice;
@@ -687,12 +699,40 @@ export async function respond(
         (await tool("search_restaurants", filters)).menu
           .flatMap((g) => g.items)
           .sort((x, y) => y.rating - x.rating || x.eta - y.eta);
-      const candidates = (await search(f)).filter(
+      const memory = action === "suggest" ? nextRecommendation(previous.recommendation, a, f) : undefined;
+      const candidates = (await search(memory?.filters ?? f)).filter(
         (d) =>
           (!named || d.name.toLowerCase() === named[2].toLowerCase()) &&
           (!plan.restaurantName || d.restaurant.toLowerCase() === plan.restaurantName.toLowerCase()) &&
           (action !== "swap" || d.id !== from.id),
       );
+      if (memory) {
+        state.recommendation = memory;
+        state.selected = [];
+        // A rejected option is never eligible for "add it", even if the
+        // ranking service fails or the shortlist has been exhausted.
+        const options = shortlist(candidates, memory);
+        if (options.length) {
+          const language = hi ? "Hinglish" : "English";
+          const ranked = await recommend(message, {
+            language, history: dialogue(history).slice(-2), cravings: memory.cravings,
+            rejected: memory.rejected, another: a.another,
+            candidates: options.map(({ id, name, price, rating, eta, spice_level }) =>
+              ({ id, name, price, rating, eta: Math.ceil(eta), spice_level })),
+          }, signal).catch(() => undefined);
+          signal.throwIfAborted();
+          const chosen = options.find(d => d.id === ranked?.id);
+          const dish = chosen ?? options[0];
+          memory.offered = family(dish.name);
+          state.selected = [dish.id];
+          const question = invitation(chosen && ranked?.question, dish, language, a.another);
+          present(menuCard([dish], question + save, true));
+          return question + "\n" + describe(dish) + save;
+        }
+        if (memory.cravings.length || memory.rejected.length)
+          return (hi ? "In limits mein aur koi match nahi mila. Kuch alag try karein?"
+            : "No other match fits those preferences. What else are you in the mood for?") + save;
+      }
       if (!candidates.length) {
         let reason = "No matching dish within your restrictions.";
         if (f.restaurant && f.text) {
@@ -707,7 +747,8 @@ export async function respond(
           );
           if (conflict) reason = "Those dishes contain " + conflict + ".";
         }
-        const alternatives = await search({ restaurant: cart.items[0]?.restaurant_id, city: f.city });
+        const alternatives = (await search({ restaurant: cart.items[0]?.restaurant_id, city: f.city }))
+          .filter(d => !state.recommendation?.rejected.includes(family(d.name)));
         const available = (d: Dish) => !cart.rules.spend || cart.total + d.price <= cart.rules.spend;
         const other =
           alternatives.find(available) ??
@@ -717,6 +758,9 @@ export async function respond(
             ),
           );
         state.selected = other ? [other.id] : [];
+        if (other) state.recommendation = {
+          cravings: [], filters: {}, offered: family(other.name), rejected: state.recommendation?.rejected ?? [],
+        };
         if (other) present(menuCard([other], reason +
           (available(other) ? " Try this instead?" : " Swap one item for this?") + save));
         return (
@@ -737,10 +781,6 @@ export async function respond(
       const dish = exact.length === 1 ? exact[0] : candidates[0];
       id = dish.id;
       state.selected = [id];
-      if (action === "suggest") {
-        present(menuCard([dish], (chatpata ? "Yeh kaisa rahega?" : "") + save));
-        return describe(dish) + save;
-      }
       if (action === "add" && candidates.length > 1 && exact.length !== 1) {
         state.selected = candidates.slice(0, 3).map((d) => d.id);
         present(menuCard(candidates.slice(0, 3), choose + save));
@@ -761,7 +801,7 @@ export async function respond(
       }
       projected = cart.total + quantity * (dish.price - (action === "swap" ? from.price : 0));
     }
-    if (!id) return choose;
+    if (action === "suggest" || !id) return choose;
     if (cart.rules.spend && projected > cart.rules.spend && action !== "remove") {
       if (state.draft) state.draft.stage = "limit";
       state.retry = {
