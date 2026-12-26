@@ -190,8 +190,12 @@ export default function Chat({ initial }: { initial: View }) {
               transition={{duration: 1.5, repeat: Infinity}}>Thinking…</motion.span>}</div>
           {turn === last && turn.card?.kind === "menu" && turn.card.canAdd &&
             <div className="actions consent">
-              <button disabled={disabled || offline} value={turn.card.dishes[0].id}
-                onClick={event => void submit("Add " + event.currentTarget.value, undefined)}>Add to cart</button>
+              {turn.card.dishes.map((dish, index, list) =>
+                <button key={dish.id} disabled={disabled || offline} value={dish.id}
+                  aria-label={list.length === 1 ? "Add to cart" : "Add " + dish.name + " to cart"}
+                  onClick={event => void submit("Add " + event.currentTarget.value, undefined)}>
+                  {list.length === 1 ? "Add to cart" : "Add #" + (index + 1)}
+                </button>)}
             </div>}
           {turn === last && shown && <Consent second={!!cart.pending?.challenge}
             disabled={disabled} reply={message => void submit(message, shown)}/>}

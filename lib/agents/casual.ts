@@ -3,6 +3,7 @@ import { z } from "zod";
 import { commerce } from "../commerce";
 import { database } from "../db";
 import { dialogue, type Exchange } from "./receipt";
+import type { State } from "./state";
 import { socialPrompt, socialStream } from "./dialogue";
 
 const chunk = z.object({
@@ -18,20 +19,21 @@ const chunk = z.object({
 });
 
 // Both conversational providers see the same limited, read-only cart snapshot.
-export async function conversationContext(owner: string, history: Exchange[]) {
-  const { items, total } = await commerce(database(), owner, { action: "view" });
+export async function conversationContext(owner: string, history: Exchange[], previous?: State) {
+  const { items, total, cart } = await commerce(database(), owner, { action: "view" });
   if (!items) throw Error("Missing cart");
-  return { history: dialogue(history), cart: {
-    items: items.slice(0, 20).map(({ id, name, quantity }) => ({ id, name, quantity })), total,
+  return { history: dialogue(history), people: previous?.people, likes: previous?.likes, tone: previous?.tone,
+    recommendation: previous?.recommendation, cart: {rules: cart.rules,
+    items: items.map(({ id, name, quantity, price }) => ({ id, name, quantity, price })), total,
   }};
 }
 
 // No MCP client, tool declarations, action parser, or writable state here.
-export async function casualReply(owner: string, message: string, history: Exchange[], language: "English" | "Hinglish", signal: AbortSignal,
-  emit: (part: string) => void) {
+export async function casualReply(owner: string, message: string, history: Exchange[], language: NonNullable<State["language"]>, signal: AbortSignal,
+  emit: (part: string) => void, state: State) {
   const { GROQ_API_KEY: key, GROQ_BASE_URL: base, GROQ_MODEL: model } = process.env;
   if (!key || !base || !model) throw Error("Missing casual chat configuration");
-  const context = await conversationContext(owner, history);
+  const context = await conversationContext(owner, history, state);
   const response = await fetch(base.replace(/\/+$/, "") + "/chat/completions", {
     method: "POST", redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },

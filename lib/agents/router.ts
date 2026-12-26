@@ -6,7 +6,12 @@ import { resolveAnswer } from "./dialogue";
 
 const decision = z.strictObject({
   intent: z.enum(["casual", "food", "shopping", "ambiguous"]),
-  language: z.enum(["English", "Hinglish"]),
+  language: z.enum(["English", "Hinglish", "Hindi"]),
+  tone: z.enum(["formal", "casual"]).nullish(),
+  hint: z.enum(["cool", "warm", "gentle", "hungry", "party"]).nullish(),
+  people: z.int().min(1).max(1000).nullish(),
+  likes: z.array(z.string().min(1).max(80)).max(8).nullish(),
+  another: z.boolean().optional(),
   answer: z.enum(["accept", "decline", "search", "other"]),
 });
 const completion = z.object({
@@ -17,17 +22,22 @@ const completion = z.object({
 });
 
 const instructions = `Classify the current message in its conversation. Output ONLY a JSON object with
-"intent" (casual, food, shopping, ambiguous), "language" (English or Hinglish) and "answer" (accept, decline, search, other).
+"intent" (casual, food, shopping, ambiguous), "language" (English, Hinglish or Hindi) and "answer" (accept, decline, search, other).
 Resolve the user's response to context.dialogue BEFORE choosing intent. "accept" means an affirmative
 answer to the last question in any language (bilkul, sure, sounds good). "decline" is a simple refusal.
 Use "search" for a direct invitation to find food or request for ideas, including "toh kuch chatpata ho jaye",
 "toh batao kuch chatpata" and accepting a lookup with constraints. Do not ask permission for these.
 Use "other" for a new topic, explicit cart/order actions and named quantities like "ek pav bhaji".
 Named quantity plus dish is shopping. Never treat a plain affirmative as ordering consent.
-Use Hinglish for Hindi, Roman Hindi or mixed Hindi/English. Use prior language for neutral fragments.
-casual: social talk, jokes, life, mood or weather. Heat, rain or cold alone never means a food request,
-even after shopping. "aaj badi garmi hai" is casual.
-food: chat about food, hunger or a craving without asking to browse, including "kuch thanda peene ka mann hai",
+Use Hindi for Devanagari, Hinglish for Roman Hindi or mixed Hindi/English. Use prior language for neutral fragments.
+Return tone (formal or casual), people (explicit group size or null, never cart quantity), likes (updated list of explicitly liked foods, removing dislikes, or null if unchanged), another (true for rejection or alternatives).
+Return hint (cool, warm, gentle, hungry, party or null). Infer the likely food need semantically even with typos.
+Discomfort in hot weather suggests cool refreshments, feeling cold suggests warming food, feeling unwell suggests mild light food,
+intense hunger suggests quick filling food, celebrations suggest sharing. A group size reply to a party question continues party.
+These are search-only hints. Do not infer a hint from unrelated remarks, negation, quoted text or an explicit cart command.
+The latest message wins. A request for other options means search even if previous searches failed.
+casual: unrelated social talk, jokes, life and greetings.
+food: chat about food or a passing craving without asking to browse, including "kuch thanda peene ka mann hai",
 or a general question about an already mentioned dish. Do not infer a search from a craving alone.
 shopping: explicit request for suggestions, available choices, a search with constraints, a cart/order action,
 an order limit or dietary restriction, or a clear follow-up. "haan dekh under 150", "kuch chatpata under 150",
@@ -47,13 +57,17 @@ export function needsSafetyReview(message: string) {
   return !!(literal.diet || literal.allergens.length || literal.unsupported);
 }
 
-export async function routeChat(message: string, previous: State, history: Exchange[], signal: AbortSignal) {
+export async function routeChat(message: string, previous: State, history: Exchange[], signal: AbortSignal, snapshot: object = {}) {
   const { GROQ_API_KEY: key, GROQ_BASE_URL: base, GROQ_MODEL: model } = process.env;
   const language = previous.language ?? "English";
   if (needsSafetyReview(message)) return {intent: "shopping", language, resolution: "normal"} as const;
   // These standalone forms differ by invitation vs. appetite. Keep qualifiers,
   // negations and mixed requests on the contextual path.
   const utterance = message.trim().replace(/\s+/g, " ");
+  if (/^(?:do kar do|woh? wala|(?:pehla|dusra|doosra|teesra)(?: wala)?)[.!]*$/i.test(utterance))
+    return {intent: "shopping", language: "Hinglish", resolution: "normal"} as const;
+  if (/^(?:दो कर दो|वो वाला)[.!]*$/.test(utterance))
+    return {intent: "shopping", language: "Hindi", resolution: "normal"} as const;
   if (/^(?:toh? )?kuch (?:chatpata|teekha|tikha|meetha|garam|thanda) ho ja(?:ye|aye|e)[.!?]*$/i.test(utterance))
     return {intent: "shopping", language: "Hinglish", resolution: "search"} as const;
   if (/^(?:mujhe )?kuch (?:chatpata|teekha|tikha|meetha|garam|thanda) (?:khaane|khane|peene|pine) ka mann? hai[.!]*$/i.test(utterance))
@@ -61,7 +75,7 @@ export async function routeChat(message: string, previous: State, history: Excha
   try {
     if (!key || !base || !model) throw Error("Missing classifier configuration");
     const context = {
-      history: dialogue(history), language, priorIntent: previous.intent,
+      ...snapshot, history: dialogue(history), language, priorIntent: previous.intent,
       dialogue: previous.dialogue,
       offeredSearch: previous.offeredSearch, pendingCheckout: !!previous.pending,
       selected: previous.selected, question: previous.question,
@@ -82,7 +96,7 @@ export async function routeChat(message: string, previous: State, history: Excha
     const parsed = parseDecision(await response.json());
     // Exact checkout replies were handled by the route before classification.
     // An inferred affirmative must never inherit that authority.
-    const resolution = previous.pending && parsed.answer === "accept"
+    const resolution = parsed.hint || parsed.another ? "search" : previous.pending && parsed.answer === "accept"
       ? "specify" : resolveAnswer(previous, parsed.answer);
     return { ...parsed, resolution, intent: resolution === "search" ? "shopping" as const : parsed.intent };
   } catch {

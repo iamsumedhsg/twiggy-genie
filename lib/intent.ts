@@ -66,13 +66,13 @@ const answer = z.object({
 
 // Text only. This branch has no action interpreter, MCP client or tool declarations.
 export async function converse(owner: string, message: string, history: Exchange[], intent: "food" | "ambiguous",
-  language: NonNullable<State["language"]>, signal: AbortSignal) {
-  const context = { ...await conversationContext(owner, history), intent, language };
+  language: NonNullable<State["language"]>, signal: AbortSignal, state: State) {
+  const context = { ...await conversationContext(owner, history, state), intent, language };
   const { prepareRequest, cap, metered } = provider(message, context, signal);
-  const fallback = { offeredSearch: false, drink: false, reply: language === "Hinglish"
+  const fallback = { offeredSearch: false, drink: false, reply: language === "Hindi" ? "आप किस चीज़ की बात कर रहे हैं?" : language === "Hinglish"
     ? "Thoda aur bataoge, kis baare mein pooch rahe ho?" : "Could you say a little more about what you mean?" };
-  const prompt = "You are Genie at Twiggy. Be warm, brief and conversational. " +
-    (language === "Hinglish" ? "Speak casual Roman Hindi mixed with English. " : "Speak English. ") +
+  const prompt = "You are Genie at Twiggy. Mirror formality, stay polite and brief. Never echo abuse or force slang. " +
+    (language === "Hinglish" ? "Speak Roman Hindi mixed with English. " : language === "Hindi" ? "Speak Hindi in Devanagari. " : "Speak English. ") +
     (intent === "ambiguous"
       ? "Ask exactly ONE brief contextual clarifying question. Acknowledge confusion. Never offer a search or assume they want another dish. "
       : "Chat naturally about food. Answer general questions about a mentioned dish. For a craving, ask just one question offering to look for options, without naming products. ") +

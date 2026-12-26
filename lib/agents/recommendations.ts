@@ -16,7 +16,9 @@ const tangy = new Set(["Bhel Puri", "Pani Puri", "Dabeli", "Sprouts Chaat", "Pav
 
 export function nextRecommendation(prior: Memory | undefined, action: Action, filters: Filters): Memory {
   const rejected = new Set(prior?.rejected);
-  if (action.another && prior?.offered) rejected.add(prior.offered);
+  if (action.another && prior) {
+    for (const name of prior.shown ?? (prior.offered ? [prior.offered] : [])) rejected.add(name);
+  }
   const inherited = action.another && prior ? { ...prior.filters } : {};
   // A named item or a selected ID would pin the next search to the rejected dish.
   delete inherited.text;
@@ -28,16 +30,26 @@ export function nextRecommendation(prior: Memory | undefined, action: Action, fi
   };
 }
 
-export function shortlist(candidates: Dish[], memory: Memory) {
+export function shortlist(candidates: Dish[], memory: Memory, hint?: State["hint"]) {
   const seen = new Set(memory.rejected);
-  return candidates.filter(d => {
+  const score = (d: Dish) => {
+    const name = family(d.name);
+    switch (hint) {
+      case "hungry": return d.eta;
+      case "gentle": return d.spice_level * 100 + d.eta;
+      case "party": return /combo|large|family|platter/i.test(d.name) ? 0 : 1;
+      case "cool": return cold.has(name) ? 0 : 1;
+      default: return 0;
+    }
+  };
+  return [...candidates].sort((a,b) => score(a) - score(b)).filter(d => {
     const name = family(d.name);
     if (seen.has(name)) return false;
-    const matches = memory.cravings.every(preference => {
+    const matches = (hint !== "gentle" || d.spice_level <= 2) && memory.cravings.every(preference => {
       switch (preference) {
         case "drink": return /\b(tea|chai|coffee|juice|lassi|milkshake|soda|sharbat|smoothie|lemonade|drink)\b/i.test(name);
         case "warm": return !cold.has(name) && !ambient.has(name);
-        case "cold": return cold.has(name);
+        case "cold": return cold.has(name) || /lassi|ice cream|smoothie|juice|lemonade/i.test(name);
         case "light": return light.has(name);
         case "sweet": return sweet.has(name);
         case "filling": return !sweet.has(name) && !light.has(name) && !ambient.has(name);

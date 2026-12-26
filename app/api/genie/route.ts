@@ -6,7 +6,7 @@ import { no, quantityRequest, respond, yes } from "../../../lib/genie";
 import { rememberTurn, resolveAnswer } from "../../../lib/agents/dialogue";
 import { converse } from "../../../lib/intent";
 import { routeChat } from "../../../lib/agents/router";
-import { casualReply } from "../../../lib/agents/casual";
+import { casualReply, conversationContext } from "../../../lib/agents/casual";
 import { readState, type State } from "../../../lib/agents/state";
 import { Refusal } from "../../../lib/commerce";
 
@@ -90,6 +90,9 @@ export async function POST(req: Request) {
       const steps: string[] = [];
       const state: State = {
         language: claim.previous.language,
+        people: claim.previous.people,
+        tone: claim.previous.tone,
+        likes: claim.previous.likes,
         recommendation: claim.previous.recommendation,
         roles: claim.previous.roles,
         question: claim.previous.question,
@@ -105,7 +108,13 @@ export async function POST(req: Request) {
         const decision = direct || quantityRequest(message)
           ? { intent: "shopping" as const, language: claim.previous.language ?? "English",
               resolution: resolveAnswer(claim.previous, direct ? (yes.test(message) ? "accept" : "decline") : "other") }
-          : await routeChat(message, claim.previous, claim.history, signal);
+          : await routeChat(message, claim.previous, claim.history, signal,
+              await conversationContext(owner, claim.history, claim.previous));
+        if ("people" in decision && decision.people) state.people = decision.people;
+        if ("likes" in decision && decision.likes) state.likes = decision.likes;
+        if ("tone" in decision && decision.tone) state.tone = decision.tone;
+        const another = "another" in decision && !!decision.another;
+        if ("hint" in decision && decision.hint) state.hint = decision.hint;
         state.language = decision.language;
         state.intent = decision.intent;
         if (decision.resolution === "dismiss" || decision.resolution === "specify" || decision.intent !== "shopping") {
@@ -119,22 +128,24 @@ export async function POST(req: Request) {
             if (state.draft.stage === "preview") state.draft.stage = "cart";
           }
           const hi = state.language === "Hinglish";
+          const hindi = state.language === "Hindi";
           if (decision.resolution === "dismiss") {
-            text = hi ? "Theek hai." : "No problem.";
+            text = hindi ? "ठीक है।" : hi ? "Theek hai." : "No problem.";
           } else if (decision.resolution === "specify") {
-            text = claim.previous.pending
+            text = hindi ? (claim.previous.pending ? "ऑर्डर नहीं दिया गया। पहले नया प्रीव्यू माँगें।" : "कौन सा विकल्प चाहिए?")
+              : claim.previous.pending
               ? (hi ? "Order place nahi hua. Naya preview maango, phir “yes” bolo."
                 : "No order placed. Request a fresh preview and reply “yes” to confirm.")
-              : claim.previous.dialogue?.expecting === "choice"
+              : (claim.previous.dialogue?.expecting === "choice" || (state.selected?.length ?? 0) > 1)
               ? (hi ? "Kaunsa option chahiye?" : "Which option would you like?")
               : (hi ? "Cart mein daalne ke liye “add it” bol sakte ho." : "Say “add it” to put that suggestion in your cart.");
           } else if (decision.intent === "casual") {
             text = await casualReply(owner, message, claim.history, state.language, signal, part => {
               streamed = true;
               send({ part });
-            });
+            }, state);
           } else if (decision.intent === "food" || decision.intent === "ambiguous") {
-            const reply = await converse(owner, message, claim.history, decision.intent, state.language, signal);
+            const reply = await converse(owner, message, claim.history, decision.intent, state.language, signal, state);
             state.offeredSearch = reply.offeredSearch;
             state.drink = reply.drink && reply.offeredSearch;
             text = reply.reply;
@@ -152,7 +163,7 @@ export async function POST(req: Request) {
           },
           claim.history,
           result => { card = result; },
-          decision.resolution === "search",
+          decision.resolution === "search", another,
         );
         const topic = decision.resolution === "search" && claim.previous.offeredSearch
           ? claim.previous.dialogue?.topic ?? message : message;
