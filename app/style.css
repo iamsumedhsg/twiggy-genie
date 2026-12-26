@@ -179,3 +179,4 @@ footer { padding-bottom: 40px }
   #discover { padding-top: 20px }
   .feedback:not(:empty) { top: 0 }
 }
+#discover .actions select { width: auto; margin: 0 }

@@ -15,6 +15,7 @@ export default async function ProfilePage() {
   const view = profile && await commerce(database(), owner, { action: "view" });
   return <div className="settings">
     <div className="heading"><h1>Settings</h1><Logout /></div>
+    {!profile && <p>Browse restaurants now or save your diet and budget below to start ordering.</p>}
     <div className="columns">
       <Editor profile={profile} email={user.email ?? "Twiggy Genie"} />
       <div className="side">
@@ -24,7 +25,7 @@ export default async function ProfilePage() {
         <section className="panel orders">
           <h2>Recent orders</h2>
           {!view?.orders?.length ? <p>No orders yet.</p> : <>
-            <a href="/genie#orders">Track or cancel orders</a>
+            <a href="/discover#orders">Track or cancel orders</a>
             {view.orders.map(order => <article className="dish" key={order.id}>
               <small className="open">{order.status}</small>
               {order.items.map(item => <div key={item.id}>{item.quantity} × {item.name}</div>)}

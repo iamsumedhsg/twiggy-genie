@@ -48,7 +48,7 @@ export default function Kitchen({ initial, city, initialMenu }: { initialMenu: R
       <fieldset disabled={pending} className="kitchen">
         <section id="discover">
           <div className="heading">
-            <h2>Discover</h2>
+            <h1>Discover</h1>
             <span><MapPin size={16} aria-hidden/>Delivery to {city}</span>
             <a href="#cart"><ShoppingBag size={18} aria-hidden/>View cart ({items.reduce((n, i) => n + i.quantity, 0)})</a>
           </div>
@@ -282,7 +282,7 @@ export default function Kitchen({ initial, city, initialMenu }: { initialMenu: R
 
 type Group = NonNullable<Result["menu"]>[number];
 
-function Restaurant({ group, add }: { group: Group; add: (id: string) => void }) {
+export function Restaurant({ group, add }: { group: Group; add?: (id: string) => void }) {
   const [start, setStart] = useState(0);
   const r = group.items[0];
   const count = group.items.length;
@@ -307,7 +307,7 @@ function Restaurant({ group, add }: { group: Group; add: (id: string) => void })
         {d.allergens.length > 0 && <small>Contains {d.allergens.join(", ")}</small>}
         <div className="cost">
           <b>₹{d.price}</b>
-          <button disabled={!d.is_open} aria-label={"Add " + d.id} title={"Add " + d.name} onClick={() => add(d.id)}>
+          <button disabled={!add || !d.is_open} aria-label={"Add " + d.id} title={"Add " + d.name} onClick={() => add?.(d.id)}>
             <Plus size={15} aria-hidden/> Add
           </button>
         </div>

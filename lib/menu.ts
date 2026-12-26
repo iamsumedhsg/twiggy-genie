@@ -42,7 +42,7 @@ export type Dish = {
   prep_minutes: number;
   eta: number;
 };
-export async function dishes(tx: TransactionSql, profile: Profile, f: Filters, ids?: string[]) {
+export async function dishes(tx: TransactionSql, profile: Pick<Profile, "city" | "lat" | "lng">, f: Filters, ids?: string[]) {
   if (ids?.length === 0) return [];
   const rows = await tx<(Omit<Dish, "eta"> & { lat: number; lng: number })[]>`
     SELECT d.id,d.name,d.restaurant_id,d.price,d.rating,d.veg_type,d.jain_friendly,

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { centres, diets, restrictions, type Profile } from "../../lib/profile";
 import { useRequest } from "../request";
 
-export default function Editor({ profile, email }: { profile?: Profile; email: string }) {
+export default function Editor({ profile, email = "Twiggy Genie" }: { profile?: Profile; email: string }) {
   const { send, pending, message } = useRequest();
   const [city, setCity] = useState(profile?.city ?? "Bengaluru");
   const [address, setAddress] = useState(profile?.address ?? "");

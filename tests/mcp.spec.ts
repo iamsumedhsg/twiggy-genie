@@ -18,7 +18,7 @@ for (const width of [390, 1440])
     await expect(page.getByLabel("Server URL")).toHaveValue(baseURL + "/mcp");
     await page.getByText("Reveal token").click();
     const token = await page.locator("code").innerText();
-    await page.goto("/genie");
+    await page.goto("/discover");
     const transport = new StreamableHTTPClientTransport(new URL("/mcp", baseURL), {
       requestInit: { headers: { Authorization: "Bearer " + token } },
     });

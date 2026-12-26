@@ -18,6 +18,8 @@ On 2026-12-26, `ui/pantry-layout` at `bb342d2` passed local checks on the owner'
 
 Run `npm.cmd ci`, `npm.cmd run typecheck`, `npm.cmd run build`, then `$env:BROWSER_CHANNEL='msedge'; node scripts/test-database.mjs --accounts` with Edge installed. The runner supplies DATABASE_URL and TOKEN_KEY, migrates disposable PostgreSQL, seeds and verifies twice and starts Next on loopback port 3174. At 390 and 1440 px, sign up at /signup, save a profile, check disabled chat, browse Discover, page through dishes, open the cart, then review Profile and return to Chat. All 13 tests passed including checkout, order history links, consent, token isolation and both MCP protocol versions. Reviewed screenshots in test-results. No deployment.
 
+Navigation follow-up on 2026-12-26: /genie, /discover and /profile now open independently after sign-up. The first Playwright process exited during startup. Repeating the isolated suite passed all 13 tests, including browsing Delhi before saving a profile at both widths. Typecheck and production build passed.
+
 ### Branch and handoff checks
 
 1. **Save the existing foundation.** After the owner commits the verified foundation on `main`, use `git branch phase/01-foundation <initial-commit>` to preserve that exact version. Verify both refs with `git rev-parse`. Completed locally at `a409909`.

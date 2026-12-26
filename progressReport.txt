@@ -1,7 +1,7 @@
 Twiggy Genie progress report
 
 Current status
-UI follow-up on ui/pantry-layout at bb342d2, based on local main cb5aabc. No phase advancement or deployment.
+Navigation fix on ui/pantry-layout, based on local main cb5aabc. No phase advancement or deployment.
 
 Frontend progress
 Pantry chat shell (disabled), restaurant discovery, settings, orders and account styling are ready for review. Cart and checkout remain available in Discover.
@@ -10,7 +10,7 @@ Verification and blockers
 Typecheck, production build and all 13 local tests passed using disposable PostgreSQL and Edge. No UI blocker.
 
 Next session
-Review the layout branch before integration. Kiro verification remains separate.
+Review the separate /genie, /discover and /profile routes before integration. Kiro verification remains separate.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -75,3 +75,9 @@ Changes: Used the three layout sketches and HTML palette and fonts. Added respon
 Checks: npm.cmd run typecheck and npm.cmd run build passed. With BROWSER_CHANNEL=msedge, node scripts/test-database.mjs --accounts passed migrations, two seed and verification cycles, preservation and 13 tests. Reviewed 390 and 1440 px screenshots. Reserved space for mobile navigation and repeated the suite including order history navigation.
 Blockers: None for local UI. Production and main unchanged.
 Next: Review bb342d2 before integration. Keep chat disabled on this baseline.
+
+2026-12-26 | Navigation before profile setup
+Changes: Removed the new-account redirect loop. Signed-in users can open /genie and browse /discover by city before saving a profile. Ordering still requires a saved profile. Updated cart and tracking links and journeys.
+Checks: npm.cmd run typecheck and npm.cmd run build passed. First Playwright process exited during startup. Repeated BROWSER_CHANNEL=msedge node scripts/test-database.mjs --accounts with a fresh isolated database. All 13 tests passed, including new-account navigation and city changes at 390 and 1440 px.
+Blockers: None locally. Chat stays disabled.
+Next: Review locally before integration.

@@ -10,6 +10,8 @@ export async function purchase(page: Page) {
   await page.getByLabel("Default budget").fill("500");
   await page.getByLabel("Allergens").fill("peanut");
   await page.getByText("Save profile").click();
+  await expect(page).toHaveURL(/genie$/);
+  await page.getByRole("link", { name: "Discover" }).click();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const find = async (id: string) => {
     await page.getByLabel("Dish name or ID").fill(id);
@@ -43,7 +45,7 @@ export async function purchase(page: Page) {
   await expect(page.getByLabel("Quantity")).toHaveValue("3");
   await preview();
   const other = await page.context().newPage();
-  await other.goto("/genie");
+  await other.goto("/discover");
   await other.getByLabel("Quantity").fill("2");
   await other.getByText("Update", { exact: true }).click();
   await expect(other.locator(".total")).toContainText("₹544");

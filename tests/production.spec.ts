@@ -18,6 +18,7 @@ test("production saves an edit across separate browser sessions", async ({ page,
   await page.getByLabel("Allergens").fill("nuts, sesame");
   await page.getByText("Save profile").click();
   await expect(page).toHaveURL(/genie$/);
+  await page.getByRole("link", { name: "Profile" }).click();
   await page.getByText("Log out").click();
   await expect(page).toHaveURL(/login$/);
 

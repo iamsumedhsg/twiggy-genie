@@ -14,6 +14,17 @@ for (const width of [390, 1440]) {
     await page.getByLabel("Email address").fill(randomUUID() + "@example.org");
     await page.getByLabel("Password").fill(randomUUID());
     await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(/profile$/);
+    await page.getByRole("link", { name: "Chat" }).click();
+    await expect(page.getByText("Send message")).toBeDisabled();
+    await page.getByRole("link", { name: "Browse restaurants" }).click();
+    await expect(page).toHaveURL(/discover$/);
+    await expect(page.locator(".food button").first()).toBeDisabled();
+    await page.getByLabel("City", { exact: true }).selectOption("Delhi");
+    await page.getByRole("button", { name: "Browse city" }).click();
+    await expect(page.locator(".venue").first()).toContainText("Delhi");
+    await page.getByRole("link", { name: "Set up profile" }).click();
+    await expect(page.getByLabel("Diet")).toHaveValue("");
     await page.getByLabel("Diet").selectOption("veg");
     await page.getByLabel("Default budget").fill("500");
     await page.getByText("Save profile").click();
