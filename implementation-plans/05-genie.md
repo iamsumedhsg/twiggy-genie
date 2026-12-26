@@ -38,6 +38,16 @@ Run all 15 Mohan steps on the deployed site, including the ₹300 limit, Hinglis
 
 ## Execution evidence
 
+### Conversational routing
+
+Final checks passed with `npm.cmd run typecheck`, `npm.cmd run build` and the isolated entry command below with TWIGGY_LIVE_SMOKE=0. Both seeds verified and all 23 tests passed in 1.8 minutes including shared cart context, consent, guardrails and both MCP protocols. No deployment.
+
+2026-12-26 on `genie/routed-chat` at `2b4dd28`. The configured Groq model classifies a turn using the last four exchanges. Explicit dietary restrictions and direct confirmation replies retain server checks. Social replies use Groq. Food discussion and clarification use Muse without tools. Invalid classification falls back to clarification. Only the guarded shopping path has an MCP client. Saved limits remain available in the expandable cart.
+
+For live checks used the disposable setup below on ports 3194 and 55439 with ₹149 spend. Owner authorized up to 10 Groq and 8 Muse requests. Through authenticated POST /api/genie sent “hello”, “aaj badi garmi hai”, “nah yeh kya hai”, “kuch thanda peene ka mann hai”, “haan dekh under 150”. Only the final turn ran MCP, but initially returned Rasmalai. Preserved beverage intent and reran the last two messages on another disposable account. Genie offered a search, waited for acceptance and reported no matching drink. No cart items or orders. Used 9 Groq and 8 Muse requests across these checks.
+
+For the local /genie walkthrough use the same messages, interrupt classification, reload before accepting a search, then check no inappropriate Add button appears. With a ₹544 cart ask “Aur batao” and verify clarification without tools. Two runs exposed a missing read-only cart snapshot in clarification and an incomplete test recorder at both widths. Shared the snapshot and recorded non-streamed fixture responses. The final snapshot change was tested with fixtures only.
+
 ### Contextual recommendations
 
 2026-12-26 on `genie/routed-chat`. Created checkpoint `98963ac` before implementation. Tested code `1b6b3ae` with the local setup below. Ran `npm.cmd run typecheck`, `npm.cmd run build` and the entry command with TWIGGY_LIVE_SMOKE=0. Fixed initial type errors and updated two English-only assertions after “Aur batao” correctly prompted in Hinglish. All 23 local tests passed with fixture providers, disposable PostgreSQL, both MCP protocol versions and Edge. A separate catalogue check passed all seven preferences after correcting the test to include the Coastal variant of Veg Thali.

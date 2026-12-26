@@ -1,13 +1,13 @@
 Twiggy Genie progress report
 
 Current status
-Phase 05 contextual recommendations on genie/routed-chat passed local checks at 1b6b3ae. Main and phase/05-genie remain at 0f457c0. Production remains paused.
+Phase 05 conversational routing on genie/routed-chat passed local checks at 2b4dd28. Main and phase/05-genie remain at 0f457c0. Production remains paused.
 
 Frontend progress
-Chat remembers language, craving and rejected dishes during the session. Recommendations include a conversational question and an Add to cart button. Inline previews, guarded consent and manual checkout remain available.
+Casual chat, food discussion and clarification stay tool-free. Shopping retains the inline cards and guarded checkout. Saved limits appear in the expandable cart.
 
 Verification and blockers
-Typecheck, build and 23 tests passed with disposable PostgreSQL, MCP, fixture models and Edge. Verified a cold-weather exchange with live Groq and Muse on a disposable account. Hosted verification remains outstanding.
+Typecheck, build and 23 tests passed with disposable PostgreSQL, MCP, fixture models and Edge. Verified heat, confusion and a drink request with live Groq and Muse. Hosted verification remains outstanding.
 
 Next session
 Keep Production paused. Before a future release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify live providers and hosted journeys with authorization.
@@ -122,3 +122,8 @@ Blockers and next steps: No local blocker. Keep Production paused. Full live bro
 Changes: Created checkpoint 98963ac. Added preference and rejection memory, bounded Muse selection from eligible MCP results, guarded invitation text, shared language and explicit Add to cart.
 Checks: Corrected type errors and language expectations. Typecheck, build, 23 tests and Git diff checks passed. Live exchange returned Dabeli then Pav Bhaji under ₹150 with no cart or order mutation.
 Blockers and next steps: No local blocker. Serving temperature is inferred from dish type. Keep Production paused until hosted verification is authorized.
+
+2026-12-26 | Conversational intent routing
+Changes: Replaced social phrase matching with contextual Groq classification. Added tool-free Muse discussion, clarification, and search offers. Preserved drink preferences and suppressed repetitive limits.
+Checks: Live tests used 9 Groq and 8 Muse requests. Fixed an incorrect dessert recommendation, shared cart snapshot and test recorder. Typecheck, build, Git diff checks and all 23 local tests passed.
+Blockers and next steps: No local blocker. Final cart context change verified with fixtures only. Production remains paused pending hosted verification.
