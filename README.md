@@ -36,6 +36,18 @@ Configure the server in the ignored `.env` file using the names in `.env.example
 
 Open `/genie` and ask for a spicy dish within a budget. Genie runs the two classifiers concurrently once per interpreted turn. Standalone consent stays on the server. The server executes up to twelve calls using the authenticated account and the same MCP server as external clients. Tool activity streams as it happens. Replies use structured results. Review the address, items, warnings and total before saying yes. A second yes is required above ₹2,000. Choose **Save dietary preferences** to review new restrictions before saving them to your profile.
 
+## Browser voice
+
+Open Genie over HTTPS or localhost. Choose **English (India)** for English or Romanized Hinglish, or **English (US)**. Select **Speak** to start one message and grant microphone permission if prompted. The browser may send audio to its recognition service. Twiggy receives and saves the final transcript as ordinary chat text. Recognition and available voices depend on your browser, language and device.
+
+Watch the live transcript while speaking. The final phrase sends automatically when recognition ends. **Stop listening** discards the recording. You can also type at any time. Your existing draft survives a voice turn or a denied permission. If speech is unavailable, use **Send message**.
+
+1. In a Bengaluru vegetarian profile, add D2114 from the menu and say “Preview my order”.
+2. Review the displayed items, address, ETA, warnings and total. Start a new recording and say “Yes” to accept or “No” to decline. A recording started before that preview cannot approve it.
+3. For a total above ₹2,000, wait for the second prompt and start a separate recording. Declining keeps the cart. Check the cart and order history after any recognition or connection error.
+
+**Play reply** reads the latest response. Enable **Read replies aloud** for automatic playback of new replies, including any address or order details. The microphone stays disabled during playback. **Stop playback** lets you speak again. Leaving Genie or logging out stops speech.
+
 ## Evaluation
 
 **32 of 40 tasks passed (80%) with zero observed stored constraint violations.** On 26 December 2026 IST, `npm run eval` at `75eb2f4` used `openai/gpt-5.4-nano` for actions and `openai/gpt-5.4-mini` for restrictions. The run averaged 4.9 MCP calls and 1.813 seconds per intent. Estimated cost including one hold was ₹5.145766 total and ₹0.128644 per intent. [All results, token counts, rates and failure analysis](eval-results.md).
@@ -72,4 +84,24 @@ Use Node 24 with an explicitly approved allowance. Set `AICREDITS_BASE_URL` and 
 
 The local chat specs use a streaming fixture on port 3176 and real MCP and PostgreSQL. They exercise the ordering logic independently of language recognition.
 
+### Hosted acceptance
+
 For hosted acceptance, set `BROWSER_CHANNEL=msedge` on Windows and point `INSPECTOR_CLI` at the absolute path to `clients/cli/build/index.js` inside the installed Inspector 2.13.0 package. Run `node scripts/inspector.mjs "$env:INSPECTOR_CLI"` in PowerShell to check both token types and live cart updates. With an approved Production allowance, run `node scripts/mohan.mjs` for the paid English and Hinglish walkthrough at both widths. It creates simulated orders, waits for preparation, reloads during a turn and compares the final cart through the SDK and Inspector. Without `INSPECTOR_CLI` the Mohan runner checks only the SDK.
+
+The optional native voice check uses Windows PowerShell, an English system voice and Edge with speech recognition from an audio track. It blocks microphone permission and sends generated phrases through the browser's real recognition service. This creates synthetic accounts and simulated orders on Production and uses model credits for previews. Run only within an approved allowance.
+
+```powershell
+Add-Type -AssemblyName System.Speech
+$clips = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $clips | Out-Null
+$speaker = [System.Speech.Synthesis.SpeechSynthesizer]::new()
+$speaker.Rate = -1
+try {
+  foreach ($phrase in 'Preview my order', 'Yes', 'No') {
+    $speaker.SetOutputToWaveFile((Join-Path $clips "$phrase.wav"))
+    $speaker.Speak($phrase)
+    $speaker.SetOutputToNull()
+  }
+} finally { $speaker.Dispose() }
+node scripts/voice.mjs "$clips"
+```

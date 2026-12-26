@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phases 01 through 06 complete. Production runs 75eb2f4 from phase/06-delivery at https://twiggy-genie-iota-tawny.vercel.app/signup.
+Phases 01 through 07 complete. Production runs dc3cc57 from phase/07-voice at https://twiggy-genie-iota-tawny.vercel.app/signup.
 
 Frontend progress
-Streaming chat, live cart updates, persistent limits and separate order confirmations are live alongside manual checkout and MCP.
+Genie supports one spoken message at a time, live transcripts, optional spoken replies and typed fallback. Voice and text share the existing chat, cart and order confirmations.
 
 Verification and blockers
-Three scorer tests, 22 local application tests, ten hosted tests, Inspector and both Mohan walkthroughs passed. All 40 intents ran, with 32 task successes and zero observed stored violations. See eval-results.md for eight misses. Production held or spent ₹17.246254 of ₹25. The two isolated runs used or reserved ₹9.866513 of ₹15.
+Three scorer tests, 24 local application tests, ten hosted tests, Inspector and both text and voice walkthroughs passed at 390 and 1440 px. Native Edge recognition used generated audio. Physical microphones and handsets remain unverified. The Phase 07 entry rerun passed 34/40 with zero observed stored violations and used ₹4.904841 of its separate ₹10 allowance. The published Phase 06 run remains in eval-results.md. Production held or spent ₹24.048524 of ₹25.
 
 Next session
-Mandatory work is complete. Optional voice is a separate session. Before any further paid runs check allowances and remember the cumulative Production ledger.
+No planned phases remain. Check the cumulative Production ledger before any further paid walkthrough. The remaining ₹0.951476 may be insufficient for a full reservation. Manual checkout remains available.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -114,3 +114,9 @@ Changes: With owner approval, fixed named dish discovery on phase/06-delivery. R
 Checks: Verified clean checkout 75eb2f4, typecheck, production build, disposable migrations and double seed, three scoring and 22 application tests. All 40 prompts reached Genie. Five placements followed displayed consent. Ten hosted checks, both Inspector identities, both full browser journeys and additional stale consent checks passed. Reviewed repository timing and scanned history with Gitleaks.
 Blockers: No release blocker. Fixed the first run's Origin mismatch. An interrupted mobile turn passed on a fresh run. The final evaluation retained two unavailable outcomes, five dietary clarifications and one interruption as failures. See implementation-plans/06-delivery.md for exact evidence.
 Next: Keep phase/06-delivery local at handoff and publish only main. Optional Phase 07 remains unstarted.
+
+2026-12-26 | Phase 07 browser voice
+Added opt-in recognition, transcript, playback and typed recovery on phase/07-voice. Recordings use the confirmation displayed at capture start. Duplicate or conflicting events cannot provide a second confirmation. Documented setup and the hosted Edge walkthrough.
+Reran Phase 06 checks and all 40 original intents before implementation. At dc3cc57, typecheck, production build, double seed and preservation checks, 27 local tests, ten hosted tests, Inspector and both Mohan walkthroughs passed. At both widths native Edge recognition refused early consent, placed one ₹272 order after preview and kept eight items after a ₹2,176 decline.
+An initial concurrent consent check reached the Production reservation limit. Rerunning sequentially passed with the same cap. Offline and fake-device preflight was unreliable, so the native check used generated audio tracks. See implementation-plans/07-voice.md for evidence and device limitations.
+All planned phases are complete. Retain phase/07-voice locally and publish only main. Check available credit before further model calls.
