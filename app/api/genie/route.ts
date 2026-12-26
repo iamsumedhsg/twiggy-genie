@@ -2,7 +2,8 @@ import { z } from "zod";
 import { database } from "../../../lib/db";
 import { currentSession, json } from "../../../lib/session";
 import { respond } from "../../../lib/genie";
-import { casualReply, isCasual } from "../../../lib/agents/casual";
+import { routeChat } from "../../../lib/agents/router";
+import { casualReply } from "../../../lib/agents/casual";
 import { readState, type State } from "../../../lib/agents/state";
 import { Refusal } from "../../../lib/commerce";
 
@@ -94,7 +95,7 @@ export async function POST(req: Request) {
       let text: string;
       let streamed = false;
       try {
-        if (isCasual(message)) {
+        if (routeChat(message, claim.previous) === "groq") {
           // Keep the same selection and constraints across small talk. Never
           // carry checkout consent or a suggested address into a later turn.
           state.price = claim.previous.price;

@@ -11,6 +11,7 @@ const contexts = new Map<string, {
 }>();
 const fixtures: Record<string, Record<string, unknown>> = {
   "Cancel it": { action: "cancel" },
+  "Aur batao": { action: "clarify" },
   "maybe later": { action: "clarify" },
   "Hi, add D2114": { action: "add", filters: { text: "D2114" } },
   [original]: { action: "suggest", filters: { minSpice: 4, maxPrice: 300 } },
@@ -297,6 +298,8 @@ for (const width of [390, 1440]) {
     await send("Make it two", "₹544");
     expect(contexts.get("Make it two")?.receipt?.total).toBe(272);
     expect(contexts.get("Make it two")?.history.at(-1)?.user).toBe("thanks!");
+    await send("Aur batao", "Which dish");
+    expect(contexts.get("Aur batao")?.receipt?.total).toBe(544);
     await send("maybe later", "Which dish");
     await send("Preview my cart", "Reply yes");
     await send("Tell me a joke", "Hi from Groq!");
