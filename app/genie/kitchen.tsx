@@ -14,13 +14,15 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
   const [memory, setMemory] = useState<Draft>();
   const [view, setView] = useState(initial);
   const [menu, setMenu] = useState<Result["menu"]>();
-  const { send, pending, message, setMessage } = useRequest();
+  const { submit, pending, message, setMessage } = useRequest();
+  const [refusal, setRefusal] = useState<{ version: number; error: string }>();
+  const [syncError, setSyncError] = useState("");
   const { cart, items, orders, pending: preview } = view;
   const { version, rules } = cart;
   const draft = memory?.version === version ? memory : undefined;
   const latest = useRef(0);
   const [editing, setEditing] = useState(false);
-  const refresh = useCallback(async () => {
+  const syncCart = useCallback(async () => {
     const sequence = ++latest.current;
     try {
       const response = await fetch("/api/account/commerce", {
@@ -34,12 +36,17 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
       }
       if (!response.ok) throw Error();
       const fresh: View = await response.json();
-      if (sequence === latest.current)
-        setView((old) => (fresh.cart.version >= old.cart.version ? fresh : old));
+      if (sequence !== latest.current) return;
+      setSyncError("");
+      setView((old) => (fresh.cart.version >= old.cart.version ? fresh : old));
+      return fresh;
     } catch {
-      if (sequence === latest.current) setMessage("Cart sync interrupted. Refresh to retry.");
+      if (sequence === latest.current) setSyncError("Cart sync interrupted. Refresh to retry.");
     }
-  }, [setMessage]);
+  }, []);
+  const refresh = useCallback(async () => {
+    await syncCart();
+  }, [syncCart]);
   useEffect(() => {
     const sync = () => {
       if (!document.hidden) void refresh();
@@ -57,11 +64,29 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
   }, [refresh]);
   async function run(input: Command) {
     setEditing(true);
+    setRefusal(undefined);
     try {
-      const result: Result | undefined = await send("commerce", input);
-      if (!result) return;
+      const outcome = await submit("commerce", input);
+      if (outcome.status !== "ok") {
+        if (outcome.status === "refused" && "version" in input) {
+          setMessage("");
+          setRefusal({ version: input.version, error: outcome.error });
+          if (outcome.reason !== "stale") return "refused";
+        }
+        if (input.action !== "search") {
+          const saved = await syncCart();
+          if (saved && input.action === "edit" && saved.cart.version === input.version) return "refused";
+        }
+        return;
+      }
+      const result: Result = outcome.result;
       if (result.menu) return setMenu(result.menu);
-      await refresh();
+      const saved = await syncCart();
+      if (!saved) return;
+      if (input.action === "edit" && saved.cart.version !== result.version) {
+        setMessage("Cart changed. Review the latest quantities.");
+        return;
+      }
       setMessage(
         result.declined
           ? "Declined. Your cart is saved."
@@ -84,7 +109,8 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
   return (
     <>
       <div className="feedback" role="status">
-        {message}
+        {refusal?.version === version ? refusal.error : message}
+        {syncError && <div>{syncError}</div>}
       </div>
       <fieldset disabled={pending || editing} className="workspace kitchen">
         <Chat
@@ -223,7 +249,12 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
               </p>
             )}
             {draft?.destination && <p>Requested delivery · {draft.destination}</p>}
-            {draft?.stage === "address" && <a href="/profile">Update delivery in Profile</a>}
+            {draft?.stage === "address" &&
+              (draft.suggestedCentre ? (
+                <p>Say “continue” for {draft.suggestedCentre} city centre.</p>
+              ) : (
+                <a href="/profile">Update delivery in Profile</a>
+              ))}
             {draft?.stage === "choose" && <p>Choose in chat · {draft.options.join(" / ")}</p>}
             {draft?.stage === "limit" && <p>Waiting for a limit change</p>}
             {rules.spend && (
@@ -252,9 +283,11 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
             <form
               className="dish"
               key={d.id + "-" + version}
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                edit(d.id, Number(new FormData(e.currentTarget).get("quantity")));
+                const form = e.currentTarget;
+                const result = await edit(d.id, Number(new FormData(form).get("quantity")));
+                if (result === "refused" && form.isConnected) form.reset();
               }}
             >
               {d.name} · {d.id} · ₹{d.price} × {d.quantity}

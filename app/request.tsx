@@ -6,7 +6,7 @@ export function useRequest() {
   // Keep server-rendered forms inert until their submit handlers are attached.
   const [pending, setPending] = useState(true);
   useEffect(() => setPending(false), []);
-  async function send(action: string, data: object = {}) {
+  async function submit(action: string, data: object = {}) {
     if (action === "logout") window.dispatchEvent(new Event("twiggy:logout"));
     setPending(true);
     setMessage("Working…");
@@ -16,15 +16,27 @@ export function useRequest() {
       });
       const result = await response.json();
       if (result.to) window.location.replace(result.to);
-      setMessage(result.error ?? result.message ?? "");
-      if (response.ok) return result;
+      if (response.ok) {
+        setMessage(result.message ?? "");
+        return { status: "ok" as const, result };
+      }
+      const error = result.error ?? "Request failed. Please retry.";
+      setMessage(error);
+      if (response.status === 400 && result.reason)
+        return { status: "refused" as const, reason: String(result.reason), error: String(error) };
+      return { status: "unknown" as const };
     } catch {
       setMessage("Could not connect. Try again.");
+      return { status: "unknown" as const };
     } finally {
       setPending(false);
     }
   }
-  return { send, pending, message, setMessage };
+  async function send(action: string, data: object = {}) {
+    const outcome = await submit(action, data);
+    if (outcome.status === "ok") return outcome.result;
+  }
+  return { send, submit, pending, message, setMessage };
 }
 
 export function Logout() {

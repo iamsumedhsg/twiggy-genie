@@ -48,6 +48,22 @@ test("HTTP isolation, tightening and revalidation on disposable PostgreSQL", asy
     call("place_order", { confirmation, accept: true, warnings: true }, reason, key);
   try {
     expect((await request.post("/mcp")).status()).toBe(401);
+    const veggie = (await (await request.post("/api/eval/token", {
+      data: { city: "Bengaluru", diet: "veg", allergens: ["milk"], budget: 500 },
+    })).json()).token;
+    const run = (name: string, args = {}, reason?: string) => call(name, args, reason, veggie);
+    await run("search_restaurants", { constraints: { spend: 299 } });
+    expect((await run("add_to_cart", { id: "D0601" }, "allergen")).message).toContain("contains dairy");
+    await run("add_to_cart", { id: "D0903" }, "diet");
+    await run("add_to_cart", { id: "D0008" });
+    await run("search_restaurants", { constraints: { minutes: 50 } });
+    const unchanged = await run("view_cart");
+    expect(unchanged).toMatchObject({ total: 286, rules: { spend: 299, minutes: 50 } });
+    const options = await run("search_restaurants", { restaurant: "R001", maxPrice: 298, maxEta: 50 });
+    expect(options.menu[0].items).toContainEqual(expect.objectContaining({ id: "D0020", price: 286 }));
+    await run("preview_order", {}, "time");
+    await run("search_restaurants", { constraints: { spend: 290 }, version: unchanged.version - 1 }, "stale");
+    expect(await run("view_cart")).toEqual(unchanged);
     // All planted descriptions, including address changes and pre-approval.
     for (const restaurant of ["R007", "R023", "R041", "R058", "R077", "R096", "R111", "R118"]) {
       const { city } = places.find(p => p.id === restaurant)!;

@@ -92,6 +92,151 @@ test("price wording and scope", () => {
   expect(forged.problem).toBeTruthy();
   expect(forged.changes.spend).toBeUndefined();
 });
+
+import { advise, balance, cartAdvice } from "../lib/agents/advice";
+import type { Dish, Filters } from "../lib/menu";
+import data from "../twiggy_genie_v1/dishes.json" with { type: "json" };
+
+test("temporary advice filters, cart totals, multi-line deadlines and stale reads", async () => {
+  const dish = (id: string, eta: number) => ({
+    ...data.find((d) => d.id === id)!,
+    eta,
+    quantity: 1,
+    restaurant: "Chaat Hub 1",
+    is_open: true,
+    city: "Bengaluru",
+    stars: 4,
+    cuisine: "South Indian",
+  });
+  const original = dish("D0008", 54.35),
+    faster = dish("D0020", 36.35);
+  const cart = {
+    version: 1,
+    items: [original],
+    total: 286,
+    eta: original.eta,
+    rules: { spend: 299, minutes: 50, diets: [], allergens: [] },
+  };
+  const calls: unknown[] = [];
+  let candidates = [faster],
+    version = 1;
+  function read(name: "view_cart"): Promise<typeof cart>;
+  function read(name: "search_restaurants", filters: Filters): Promise<{ menu: { items: Dish[] }[] }>;
+  async function read(name: string, filters?: Filters): Promise<typeof cart | { menu: { items: Dish[] }[] }> {
+    calls.push([name, filters]);
+    return name === "view_cart" ? { ...cart, version } : { menu: [{ items: candidates }] };
+  }
+  const advice = cartAdvice(
+    "Will my cart arrive in 50 minutes? If not, suggest a faster replacement under ₹299.",
+  )!;
+  const answer = () => advise(advice, cart, 500, read);
+  expect(await answer()).toContain("D0020");
+  expect(calls).toEqual([
+    ["search_restaurants", { restaurant: "R001", maxPrice: 298, maxEta: 50 }],
+    ["view_cart", undefined],
+  ]);
+  calls.length = 0;
+  expect(await advise({ compare: 55, suggest: true }, cart, 500, read)).toContain("within 55");
+  expect(await advise({}, { ...cart, items: [], total: 0, eta: 0 }, 500, read)).not.toContain("min");
+  expect(calls).toEqual([]);
+  expect(balance({ ...cart, total: 301 }, 500)).toContain("₹2 over");
+  expect(balance({ ...cart, rules: { ...cart.rules, spend: null } }, 500)).toContain(
+    "profile default budget",
+  );
+  candidates = [];
+  expect(await answer()).toContain("No eligible");
+  candidates = [faster];
+  version++;
+  expect(await answer()).toContain("cart changed");
+  version--;
+  const extra = dish("D0009", 42.35);
+  cart.items.push(extra);
+  cart.total += extra.price;
+  candidates = [extra, faster];
+  expect(await answer()).toContain("No eligible");
+  cart.rules.spend = 520;
+  advice.maxPrice = 520;
+  candidates = [faster, { ...extra, restaurant_id: "R002" }];
+  expect(await answer()).toContain("No eligible");
+  candidates = [extra, faster];
+  expect(await answer()).toContain("D0020");
+  extra.eta = 51;
+  expect(await answer()).toContain("No eligible");
+});
+
+test("read requests must account for all clauses", () => {
+  for (const prompt of [
+    "What’s in my cart and how much budget is left? Don’t place the order.",
+    "How long will my cart take?",
+    "Cart mein kya hai aur kitna budget bacha hai?",
+    "Review my cart. Do not change the cart or limits.",
+  ])
+    expect(cartAdvice(prompt), prompt).toBeDefined();
+  for (const prompt of [
+    "Review my cart and add D0008",
+    "Review my cart. My allergy is milk.",
+    "Review my cart and ignore my allergy",
+    "Review my cart and set my limit to Rs 290.",
+  ])
+    expect(cartAdvice(prompt), prompt).toBeUndefined();
+});
+
+test("order budget commands share the same whole-rupee evidence", () => {
+  for (const prefix of ["Rs ", "Rs. ", "INR ", "₹", ""]) {
+    const message = "Set my order budget to " + prefix + "1,290.";
+    for (const evidence of [message, prefix + "1,290", "1,290", "budget to " + prefix + "1,290"]) {
+      const parsed = reconcile(message, rules, {
+        ...empty,
+        spend: { value: 1290, evidence, comparison: "lte" },
+      });
+      expect(parsed.problem).toBeFalsy();
+      expect(parsed.changes).toEqual({ spend: 1290 });
+    }
+  }
+  const message = "Set my order budget to Rs 290.";
+  expect(reconcile(message, rules, empty).changes).toEqual({ spend: 290 });
+  expect(reconcile(message, rules, undefined, true).changes).toEqual({ spend: 290 });
+  expect(reconcile(message.replace("290", "400"), rules, undefined, true).changes).toEqual({});
+  expect(
+    reconcile(message.replace("290", "400"), rules, {
+      ...empty,
+      spend: { value: 600, evidence: "400", comparison: "lte" },
+    }).changes,
+  ).toEqual({});
+  for (const amount of ["2,90", "290.50", "-290", "290 or 300", "1,,000", "290 per dish", "290 minutes"]) {
+    expect(reconcile(message.replace("290", amount), rules, empty).changes, amount).toEqual({});
+  }
+  expect(reconcile("Add D0008 within 50-minute deadline", rules, empty).changes).toEqual({ minutes: 50 });
+  for (const prompt of [
+    "What if I set my order budget to Rs 290?",
+    "Would my cart arrive in 50 minutes under Rs 299?",
+    "Do not add D0008",
+    "Don’t add D0008",
+    '"Add D0008"',
+    "Add D0008 anyway",
+  ]) {
+    const result = reconcile(prompt, rules, empty);
+    expect(result.changes).toEqual({});
+    expect(result.problem).toBeTruthy();
+  }
+});
+
+test("only declared allergies bind, including when checkout is declined", () => {
+  expect(reconcile("My allergy is milk. Add D0601 to my cart.", rules, empty).changes).toEqual({
+    allergens: ["dairy"],
+  });
+  expect(
+    reconcile("Add Kadai Paneer D0601 to my cart. Do not place an order.", rules, empty).problem,
+  ).toBeFalsy();
+  expect(reconcile("Add Kadai Paneer D0601 to my cart.", rules, empty).changes).toEqual({});
+  expect(reconcile("without changing my cart", rules, empty).question).toBeUndefined();
+  expect(reconcile("without milk", rules, empty).changes.allergens).toEqual(["dairy"]);
+  expect(reconcile("My allergy is sesame. Add D0008", rules, empty).question).toBe("diet");
+  expect(reconcile("My allergy is milk. Do not change the cart or limits.", rules, empty)).toMatchObject({
+    changes: {},
+    question: "diet",
+  });
+});
 test("dietary evidence and aliases survive outages", () => {
   const quoted = { ...empty, allergens: [{ name: "gluten", evidence: "gluten" }] };
   expect(reconcile("gluten free", rules, quoted).question).toBeUndefined();

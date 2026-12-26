@@ -71,3 +71,20 @@ export async function purchase(page: Page) {
   await expect(page.getByText(/Order ID /)).toHaveCount(2);
   await expect(page.getByText("Your cart is empty.")).toBeVisible();
 }
+
+export async function refusedQuantity(page: Page) {
+  const quantity = page.getByLabel("Quantity");
+  const feedback = page.locator(".feedback");
+  await quantity.fill("2");
+  await page.getByRole("button", { name: "Update", exact: true }).click();
+  await expect(feedback).toContainText("exceeds your ₹299 limit");
+  await expect(quantity).toHaveValue("1");
+  await expect(page.locator(".cart .dish")).toContainText("₹286 × 1");
+  await expect(page.locator(".total")).toContainText("₹286");
+  await quantity.fill("3");
+  const poll = page.waitForResponse(r => r.url().endsWith("/commerce") && r.request().postDataJSON().action === "view");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await poll;
+  await expect(quantity).toHaveValue("3");
+  await expect(feedback).toContainText("exceeds your ₹299 limit");
+}

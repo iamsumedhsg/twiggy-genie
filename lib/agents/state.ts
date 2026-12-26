@@ -8,10 +8,12 @@ const draftSchema = z.strictObject({
   restaurant: z.string().max(100).optional(),
   quantity: z.int().positive().max(1000),
   destination: z.string().max(500).optional(),
+  suggestedCentre: z.string().max(100).optional(),
   checkout: z.boolean(),
   intent: z.enum(["add", "suggest"]).optional(),
   stage: z.enum(["search", "address", "choose", "limit", "cart", "preview"]),
   options: z.array(dishId).max(5),
+  optionNames: z.array(z.string().max(100)).max(5).optional(),
   filters: filters.optional(),
 });
 export type Draft = z.infer<typeof draftSchema>;

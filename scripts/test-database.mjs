@@ -102,7 +102,7 @@ try {
     }
   }
   if (process.argv.includes("--accounts")) {
-    execFileSync(process.execPath, ["node_modules/@playwright/test/cli.js", "test"], {
+    execFileSync(process.execPath, ["node_modules/@playwright/test/cli.js", "test", ...process.argv.slice(3)], {
       env: {
         ...process.env,
         TWIGGY_LIVE_SMOKE: "0",

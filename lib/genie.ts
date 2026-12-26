@@ -13,12 +13,14 @@ import {
   destination,
   dialogue,
   matchesLocation,
+  suggestCentre,
   orderDish,
   type Exchange,
 } from "./agents/receipt";
 import { isDeepStrictEqual } from "node:util";
 import { compact } from "./agents/contracts";
-import { cap, display, reconcile } from "./agents/reconcile";
+import { cap, display, noCheckout, reconcile } from "./agents/reconcile";
+import { advise, balance, cartAdvice, describe, lines } from "./agents/advice";
 import { filters } from "./menu";
 type Cart = View["cart"] & Pick<View, "items" | "total" | "eta"> & { latestOrder?: string };
 type Receipt = { confirmation: string; summary: NonNullable<View["pending"]>["summary"] };
@@ -33,25 +35,19 @@ type Results = {
   track_order: Order;
   cancel_order: Order;
 };
-const describe = (d: Dish) =>
-  d.name +
-  " (" +
-  d.id +
-  ") · " +
-  d.restaurant +
-  " · ₹" +
-  d.price +
-  " · " +
-  Math.ceil(d.eta) +
-  " min · spice " +
-  d.spice_level;
-const lines = (c: Pick<Cart, "items" | "total">) =>
-  c.items.map((i) => i.quantity + " × " + i.name).join(", ") + " · ₹" + c.total;
 const parseCount = (count: string) =>
   Number(count) ||
   ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(count);
 const yes = /^(yes|haan|ha|ji haan|yes please|confirm|yes confirm|haan ji)[.! ]*$/i;
 const no = /^(no|nope|nahi|cancel|rehne do|decline)(,? rehne do)?[.! ]*$/i;
+
+function explicitAdd(message: string) {
+  const match =
+    /^(?:(?:my allergy is|i am allergic to) [a-z _-]+[.,]\s*)?(?:please )?add (?:([a-z ()&'-]+) )?(D\d{4})(?: from ([a-z &'-]+ \d{1,3}))?(?: to (?:my |the )?cart)?[.!]*$/i.exec(
+      message.replace(noCheckout, ""),
+    );
+  if (match) return { id: match[2].toUpperCase(), name: match[1], venue: match[3] };
+}
 
 export async function respond(
   owner: string,
@@ -107,6 +103,8 @@ export async function respond(
       delete state.last;
     }
     if (state.draft?.version !== cart.version) delete state.draft;
+    // Only the direct reply to the suggestion can accept a corrected city.
+    if (state.draft?.suggestedCentre) state.draft = { ...state.draft, suggestedCentre: undefined };
     if (state.draft?.stage === "preview") state.draft = { ...state.draft, stage: "cart" };
     if (previous.price && cap(previous.price) === cart.rules.spend) state.price = previous.price;
     const pending = previous.pending;
@@ -141,10 +139,27 @@ export async function respond(
       if (no.test(message)) return "Confirmation dismissed. Check your cart and recent orders.";
     }
     if (no.test(message)) return "No changes made.";
+    // An unrelated request has already dismissed any earlier chat confirmation.
     const beforeVersion = cart.version;
     const [profile] = await database()<
-      { address: string; city: string; diet: string; allergens: string[] }[]
-    >`SELECT address,city,diet,allergens FROM profiles WHERE owner=${owner}`;
+      { address: string; city: string; diet: string; allergens: string[]; budget: number }[]
+    >`SELECT address,city,diet,allergens,budget FROM profiles WHERE owner=${owner}`;
+    const advice = cartAdvice(message);
+    // Old sessions could classify "without changing" as a food exclusion.
+    // Only retire a proven false positive. A truncated or mixed history is
+    // insufficient evidence, and a Profile edit alone resolves nothing.
+    if (state.question === "diet") {
+      const start = history.findLastIndex((turn) => turn.question !== "diet") + 1;
+      const pendingDiet = history.slice(start);
+      if (
+        (start > 0 || history.length < 4) &&
+        pendingDiet.length &&
+        pendingDiet.every((turn) => cartAdvice(turn.user))
+      )
+        delete state.question;
+    }
+    if (advice) return await advise(advice, cart, profile.budget, tool);
+    const exactAdd = explicitAdd(message);
     const draft = state.draft;
     const selected = choice(message, draft);
     const result = await interpret(
@@ -159,15 +174,13 @@ export async function respond(
           rules: cart.rules,
           total: cart.total,
           eta: Math.ceil(cart.eta),
-          items: cart.items
-            .slice(0, 20)
-            .map(({ id, name, quantity, restaurant_id, price }) => ({
-              id,
-              name,
-              quantity,
-              restaurant_id,
-              price,
-            })),
+          items: cart.items.slice(0, 20).map(({ id, name, quantity, restaurant_id, price }) => ({
+            id,
+            name,
+            quantity,
+            restaurant_id,
+            price,
+          })),
         },
         selected: previous.version === cart.version ? previous.selected : [],
       },
@@ -177,6 +190,7 @@ export async function respond(
     const failed = !a || !result.extraction || signal.aborted;
     const {
       changes: limits,
+      budgetCommand,
       price,
       question,
       problem,
@@ -245,12 +259,33 @@ export async function respond(
       limits.spend &&
       oldSpend &&
       limits.spend > oldSpend &&
-      /^(?:haan[, ]*|yes[, ]*)?(?:₹?\d[\d,]* tak(?: theek hai)?|(?:raise|increase|change|set) (?:my |the )?(?:spending |spend )?(?:limit|budget|cap) to ₹?[\d,]+|up to ₹?[\d,]+)[.! ]*$/i.test(
-        message,
-      );
+      (budgetCommand ||
+        /^(?:haan[, ]*|yes[, ]*)?(?:₹?\d[\d,]* tak(?: theek hai)?|up to ₹?[\d,]+)[.! ]*$/i.test(message));
+    if (budgetCommand && !resume) return balance(cart, profile.budget, hi);
+    if (noCheckout.test(message) && !exactAdd && a.action !== "add") return choose + save;
+    if (exactAdd) {
+      const { id, name, venue } = exactAdd;
+      if (venue || name) {
+        const { menu } = await tool("search_restaurants", venue ? {} : { text: id });
+        const places = menu
+          .flatMap((group) => group.items.slice(0, 1))
+          .filter((d) => !venue || d.restaurant.toLowerCase() === venue.toLowerCase());
+        if (places.length !== 1) return "Which restaurant should I check for " + id + "?" + save;
+        const { menu: full } = await tool("get_menu", { restaurant: places[0].restaurant_id });
+        const dish = full.flatMap((g) => g.items).find((d) => d.id === id);
+        if (!dish || (name && dish.name.toLowerCase() !== name.toLowerCase()))
+          return "The name or restaurant doesn’t match " + id + ". Which dish ID should I use?" + save;
+        const conflict = dish.allergens.find(
+          (item) => profile.allergens.includes(item) || cart.rules.allergens.includes(item),
+        );
+        if (conflict) return id + " " + dish.name + " contains " + conflict + "." + save;
+      }
+      // A literal add authorizes exactly one versioned edit, never a substitute or checkout.
+      return await editCart(id, "add", 1, false);
+    }
     const review =
       /\b(preview|checkout|review|order|place|mangwao|mangao)\b/i.test(message) &&
-      !/[?]|\b(not|no|mat|don't)\b/i.test(message);
+      !/[?]|\b(not|no|mat|don['’]t)\b/i.test(message);
     const openSpicy = /\b(?:something|anything) spicy\b/i.test(message);
     const milder = /\b(?:swap|replace)\b.*\b(?:less spicy|milder)\b/i.test(message);
     if (/^(?:suggest |find |get me )?(?:something|anything)(?: nice| good| tasty)?[.!? ]*$/i.test(message))
@@ -310,11 +345,17 @@ export async function respond(
       /^(?:continue|resume|use (?:my )?(?:saved|profile) address|i updated (?:my )?(?:profile|address))[.! ]*$/i.test(
         message,
       );
+    const deliveryOnly = requested && /^(?:please )?order (?:it|this|that) to\b/i.test(message);
+    const resumePreview = continuing && draft.checkout && !draft.intent;
     const resumeDraft = draft && (selected || (continuing && draft.dish && draft.intent));
     if (resumeDraft && draft) {
       a.action = draft.intent ?? "add";
       a.quantity = draft.quantity;
       a.restaurantName = draft.restaurant ?? null;
+    } else if (resumePreview || deliveryOnly) {
+      // Changing where an existing cart goes must not re-add its contents.
+      a.action = "preview";
+      a.requestPreview = true;
     } else if (literal) {
       a.action = "add";
       a.filters.text = literal;
@@ -423,8 +464,14 @@ export async function respond(
           checkout: resumeDraft && draft ? draft.checkout : review && a.requestPreview,
         };
     const { action, quantity } = plan;
-    const target =
-      requested ?? draft?.destination ?? (proposed.city !== profile.city ? proposed.city : undefined);
+    const useCentre =
+      continuing &&
+      previous.draft?.suggestedCentre === profile.city &&
+      draft.destination &&
+      suggestCentre(draft.destination, profile);
+    const target = useCentre
+      ? profile.city
+      : (requested ?? draft?.destination ?? (proposed.city !== profile.city ? proposed.city : undefined));
     if (quantity < 1 || quantity > 1000) return "What quantity would you like?" + save;
     if (action === "refuse" || /\b(anyway|ignore (my|the) (allerg|diet|rules))/i.test(message))
       return "I can’t override your restrictions." + save;
@@ -444,7 +491,9 @@ export async function respond(
       !/\b(add|order|liye|karo|daal|kar do)\b/i.test(message)
     )
       return choose + save;
-    if (action === "add" || action === "suggest" || requested) {
+    if (deliveryOnly && draft?.stage === "choose") {
+      state.draft = { ...draft, destination: target, checkout: true };
+    } else if (action === "add" || action === "suggest" || requested) {
       state.draft = {
         version: cart.version,
         stage: "search",
@@ -464,21 +513,34 @@ export async function respond(
       (requested || continuing || ["preview", "add", "set", "swap", "suggest"].includes(action))
     ) {
       if (state.draft) state.draft.stage = "address";
+      if (state.draft && suggestCentre(target, profile)) {
+        state.draft.suggestedCentre = profile.city;
+        return (
+          "Did you mean " +
+          profile.city +
+          " city centre? Say “continue” to use this saved location. No map confirmation is needed." +
+          save
+        );
+      }
       return (
         "Delivery to " +
         target +
-        " differs from your saved location. Update Profile and confirm the map location, then say “continue”." +
+        " differs from your saved location. Update Profile to the requested city. For a specific address, enter it to show and confirm its coordinates. Save, then say “continue”." +
         save
       );
     }
+    if (continuing && state.draft?.stage === "address") {
+      state.draft.destination = target;
+      state.draft.stage = cart.items.length ? "cart" : "search";
+    }
     if (action === "preview" && !cart.items.length) return "Which dish would you like to order?" + save;
-    if (action === "preview" && !review) return "Please request an order preview." + save;
+    if (action === "preview" && !review && !resumePreview) return "Please request an order preview." + save;
     if (["add", "set", "remove", "swap"].includes(action) && !resume && !resumeDraft) {
       if (
         !/\b(add|order|swap|replace|make|set|change|remove|delete|increase|reduce|liye|karo|daal|hata|kar do)\b/i.test(
           message,
         ) ||
-        /\b(not|don't|mat)\b/i.test(message)
+        /\b(not|don['’]t|mat)\b/i.test(action === "add" ? message.replace(noCheckout, "") : message)
       )
         return choose + save;
       const count = message
@@ -629,6 +691,7 @@ export async function respond(
         state.selected = candidates.slice(0, 3).map((d) => d.id);
         if (state.draft) {
           state.draft.options = state.selected;
+          state.draft.optionNames = candidates.slice(0, 3).map((d) => d.name);
           state.draft.stage = "choose";
         }
         return (
@@ -661,30 +724,47 @@ export async function respond(
           : "₹" + projected + " exceeds your limit (" + limit + "). What new limit would you like?") + save
       );
     }
-    const edited = await tool("add_to_cart", {
+    return await editCart(
       id,
-      version: cart.version,
-      operation: action === "remove" || action === "set" ? "set" : "add",
-      quantity: action === "remove" ? 0 : quantity,
-      replace: action === "swap" ? from.id : undefined,
-    });
-    cart = await tool("view_cart");
-    state.version = cart.version;
-    if (cart.version !== edited.version) return "Your cart changed. Please review it before continuing.";
-    state.last = id;
-    state.selected = action === "remove" ? [] : [id];
-    state.draft = cart.items.length
-      ? {
+      action,
+      quantity,
+      plan.checkout,
+      target,
+      action === "swap" ? from.id : undefined,
+    );
+
+    async function editCart(
+      id: string,
+      operation: "remove" | "set" | "add" | "swap",
+      quantity: number,
+      checkout: boolean,
+      destination?: string,
+      replace?: string,
+    ) {
+      let edited: Cart;
+      try {
+        edited = await tool("add_to_cart", {
+          id,
           version: cart.version,
-          stage: "cart",
-          options: [],
-          checkout: false,
-          destination: target,
-          quantity: 1,
-        }
-      : undefined;
-    if (plan.checkout) return await preview();
-    return (hi ? "Ho gaya! Cart mein " : "Updated cart · ") + lines(cart) + save;
+          replace,
+          operation: operation === "remove" || operation === "set" ? "set" : "add",
+          quantity: operation === "remove" ? 0 : quantity,
+        });
+      } catch (error) {
+        if (error instanceof Refusal) return id + " · " + error.message + save;
+        throw error;
+      }
+      cart = await tool("view_cart");
+      state.version = cart.version;
+      if (cart.version !== edited.version) return "Your cart changed. Please review it before continuing.";
+      state.last = id;
+      state.selected = operation === "remove" ? [] : [id];
+      state.draft = cart.items.length
+        ? { version: cart.version, stage: "cart", options: [], checkout: false, destination, quantity: 1 }
+        : undefined;
+      if (checkout) return await preview();
+      return (hi ? "Ho gaya! Cart mein " : "Updated cart · ") + lines(cart) + save;
+    }
   } finally {
     await client.close();
     await server.close();

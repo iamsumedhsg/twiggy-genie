@@ -63,8 +63,8 @@ export async function POST(req: Request) {
     if (prior?.idle)
       await tx`DELETE FROM genie_turns WHERE owner=${owner} AND login_digest=${login} AND id<>${id}`;
     const history = await tx<
-      { user: string; genie: string }[]
-    >`SELECT request AS "user", response->>'text' AS genie
+      { user: string; genie: string; question: string | null }[]
+    >`SELECT request AS "user", response->>'text' AS genie, state->>'question' AS question
       FROM genie_turns WHERE owner=${owner} AND login_digest=${login} AND response IS NOT NULL
       ORDER BY seq DESC LIMIT 4`;
     return {

@@ -1,7 +1,7 @@
 import type { Action } from "./contracts";
 import type { Draft } from "./state";
 
-export type Exchange = { user: string; genie: string };
+export type Exchange = { user: string; genie: string; question?: string | null };
 
 // Keep the four exchanges in order. Do not forward tool traces, consent tokens,
 // order UUIDs or the address line of a server-generated checkout preview.
@@ -26,16 +26,30 @@ export function matchesLocation(target: string, profile: { city: string; address
   const city = normalize(profile.city);
   if (!requested) return false;
   if (requested === city) return true;
+  if (!profile.address) return requested === city + " city centre" || requested === city + " city center";
   const saved = normalize(profile.address + " " + profile.city);
   return (" " + saved + " ").includes(" " + requested + " ") || normalize(profile.address) === requested;
 }
 
+// A one-letter typo in a bare city name can prompt for clarification.
+// It must never authorize delivery or discard a more specific neighbourhood.
+export function suggestCentre(target: string, profile: { city: string; address: string }) {
+  const requested = normalize(target);
+  const city = normalize(profile.city);
+  return (
+    !profile.address &&
+    /^[a-z]+$/.test(requested) &&
+    requested.length === city.length &&
+    [...city].filter((letter, index) => letter !== requested[index]).length === 1
+  );
+}
+
 export function destination(message: string, proposed: string | null) {
   const direct =
-    /\b(?:deliver(?:ed|y)?(?: it)? to|send (?:it )?to|drop (?:it )?at)\s+(.+?)(?=\s+(?:under|below|within|in \d+|and |with |before |for ₹)|[.!?]*$)/iu.exec(
+    /\b(?:deliver(?:ed|y)?(?: it)? to|order (?:it|this|that) to|send (?:it )?to|drop (?:it )?at)\s+(.+?)(?=\s+(?:under|below|within|in \d+|and |with |before |for (?:₹|rs\.?\s*\d))|[.!?]*$)/iu.exec(
       message,
     );
-  if (direct) return direct[1].trim();
+  if (direct) return direct[1].replace(/,?\s+please$/i, "").trim();
   return proposed && message.toLowerCase().includes(proposed.toLowerCase()) ? proposed : undefined;
 }
 
@@ -67,6 +81,11 @@ export function canonicalDish(text: string) {
 
 export function choice(message: string, draft?: Draft) {
   if (draft?.stage !== "choose") return;
+  // Accept a name only when it identifies exactly one of the displayed IDs.
+  const names = draft.optionNames?.map(normalize);
+  const label = normalize(message);
+  const indexByName = names?.indexOf(label) ?? -1;
+  if (indexByName >= 0 && indexByName === names?.lastIndexOf(label)) return draft.options[indexByName];
   const match =
     /^(?:(?:add|order|choose|pick|take|go with|i want) )?(?:the )?(?:option )?(D\d{4}|[1-5]|first|second|third|fourth|fifth)(?: one)?(?: please)?[.! ]*$/i.exec(
       message,

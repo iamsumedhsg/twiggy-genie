@@ -1,18 +1,54 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { voiceJourney } from "./voice";
+import { refusedQuantity } from "./purchase";
 import { compound, receiptJourney } from "./receipt";
 import dishes from "../twiggy_genie_v1/dishes.json" with { type: "json" };
 import places from "../twiggy_genie_v1/restaurants.json" with { type: "json" };
 
 const original = "Order something spicy under 300 that arrives in 30 minutes";
+const reviewOnly = "Please review my cart; don't place the order yet.";
+const typo = "order it to benguluru";
+const remaining = "What's currently in my cart and how much of my budget is left? Don't place the order.";
+const replacement =
+  "Can my current cart arrive within my 50-minute limit? If not, suggest a suitable alternative under Rs 299 without changing the cart or placing an order.";
+const eta = "How long is my current cart expected to take? Please do not change the cart or limits.";
+const setBudget = "Set my order budget to Rs 290.";
+const namedPaneer = "Add Kadai Paneer D0601 from Dosa Co 25 to my cart.";
+const noOrder = " Do not place an order.";
+const milk = "My allergy is milk. Add D0601 to my cart.";
+const addDosa = "Add D0008 to my cart.";
+const wrongPlace = "Add Kadai Paneer D0601 from Chaat Hub 1 to my cart.";
+const chicken = "Add D0903 to my cart.";
+const removeDosa = "Remove D0008 from my cart.";
 const contexts = new Map<
   string,
   { history: { user: string; genie: string }[]; receipt: { request?: { dish: string } } }
 >();
 const fixtures: Record<string, Record<string, unknown>> = {
+  [remaining]: { action: "preview", requestPreview: true },
+  [eta]: { action: "set", quantity: 2 },
+  [replacement]: { action: "swap", filters: { text: "D0020" }, requestPreview: true },
+  [setBudget]: { action: "preview", requestPreview: true },
+  [namedPaneer]: { action: "add", filters: { text: "Kadai Paneer" }, restaurantName: "Dosa Co 25" },
+  [namedPaneer + noOrder]: { action: "add", filters: { text: "D0604" }, requestPreview: true },
+  [wrongPlace]: { action: "add", filters: { text: "D0601" } },
+  [milk]: { action: "add", filters: { text: "D0601" } },
+  [chicken]: { action: "add", filters: { text: "D0903" } },
+  [addDosa]: { action: "add", filters: { text: "D0008" } },
+  [addDosa + noOrder]: { action: "add", filters: { text: "D0008" }, requestPreview: true },
+  [removeDosa]: { action: "remove", source: "D0008" },
+  "Suggest Masala Dosa under 300": { action: "suggest", filters: { text: "Masala Dosa" } },
+  "ok dosa": { action: "clarify" },
+  "order me a dosa": { action: "preview" },
+  "masala dosa large": { action: "clarify" },
+  [typo]: { action: "preview", destination: "Benguluru" },
+  "Order D0008 for delivery to Bengaluru city centre": { action: "preview" },
+  "Order D0008 for delivery to Benguluru": { action: "preview", destination: "Bengaluru" },
+  "Order D0008 for delivery to Whitefield, Bengaluru": { action: "preview", destination: "Bengaluru" },
+  [reviewOnly]: { action: "preview", requestPreview: true },
   [compound]: { action: "preview" },
   continue: { action: "clarify" },
   "second one": { action: "clarify" },
@@ -117,6 +153,402 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => {
   provider.close();
+});
+for (const width of [390, 1440]) {
+  test("Benguluru correction resumes the dosa order without changing Profile " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { send, view } = await startDosaTest(page);
+    await send("Suggest Masala Dosa under 300", "Masala Dosa");
+    await send("ok dosa", "Which dish");
+    await send("order me a dosa", "Masala Dosa (Large)");
+    await send("masala dosa large", "Reply yes");
+    await send(typo, "Bengaluru city centre");
+    await expect(page.locator(".reply").last()).not.toContainText("confirm the map");
+    expect((await view()).pending).toBeNull();
+    await page.goto("/profile");
+    await expect(page.getByText(/Using Bengaluru city centre/)).toBeVisible();
+    await expect(page.getByLabel("I confirm")).toHaveCount(0);
+    await page.getByRole("button", { name: "Save profile" }).click();
+    await send("continue", "Reply yes");
+    expect(await view()).toMatchObject({
+      items: [{ id: "D2118", quantity: 1 }],
+      cart: { rules: { spend: 299 } },
+      pending: { summary: { address: "Bengaluru city centre" } },
+      orders: [],
+    });
+  });
+
+  test("cart review with explicit non-consent stays read-only " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { send, view } = await startDosaTest(page);
+    await page.getByLabel("Dish name or ID").fill("D0008");
+    await page.getByRole("button", { name: "Search menu" }).click();
+    await page.getByRole("button", { name: "Add D0008" }).click();
+    await expect(page.locator(".total")).toContainText("286");
+    const before = await view();
+    await send(reviewOnly, "1 × Masala Dosa (Regular)");
+    await expect(page.locator(".reply").last()).toContainText("₹286");
+    await expect(page.locator(".thread article").last()).not.toContainText(
+      /preview_order|place_order|add_to_cart/,
+    );
+    expect(await view()).toEqual(before);
+    await send("Preview my cart", "Reply yes");
+    await send(reviewOnly.replace("don't", "do not"), "₹286");
+    await send("Yes", "fresh preview");
+    expect(await view()).toEqual(before);
+  });
+}
+
+async function startDosaTest(page: Page) {
+  await page.goto("/signup");
+  const login = { email: randomUUID() + "@example.org", password: randomUUID() };
+  await page.getByLabel("Email address").fill(login.email);
+  await page.getByLabel("Password").fill(login.password);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByLabel("Diet").selectOption("veg");
+  await page.getByLabel("Default budget").fill("500");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  const send = async (message: string, expected: string) => {
+    const button = page.getByRole("button", { name: "Send message" });
+    await expect(button).toBeEnabled();
+    await page.getByLabel("Message", { exact: true }).fill(message);
+    await button.click();
+    await expect(page.locator(".question").last()).toHaveText(message);
+    await expect(button).toBeEnabled();
+    expect(await page.locator(".reply").last().innerText()).toContain(expected);
+  };
+  const view = async () =>
+    (
+      await page.request.post("/api/account/commerce", {
+        headers: { origin: new URL(page.url()).origin },
+        data: { action: "view" },
+      })
+    ).json();
+  return { send, view, login };
+}
+
+async function cartCase(
+  page: Page,
+  width: number,
+  options: { empty?: boolean; minutes?: number; milk?: boolean } = {},
+) {
+  await page.setViewportSize({ width, height: 900 });
+  const { send, view, login } = await startDosaTest(page);
+  await expect(page.getByLabel("Message", { exact: true })).toBeEnabled();
+  const post = async (action: string, data: object) => {
+    const response = await page.request.post("/api/account/" + action, {
+      data,
+      headers: { origin: new URL(page.url()).origin },
+    });
+    expect(response.ok()).toBeTruthy();
+    return response.json();
+  };
+  const profile = (allergens: string[]) =>
+    post("profile", { diet: "veg", budget: 500, city: "Bengaluru", location: null, allergens });
+  if (options.milk) await profile(["milk"]);
+  const edit = async (quantity: number) =>
+    post("commerce", {
+      action: "edit",
+      version: (await view()).cart.version,
+      changes: [{ id: "D0008", quantity }],
+    });
+  if (!options.empty) await edit(1);
+  const limit = async (spend: number) =>
+    post("commerce", {
+      action: "restrict",
+      spend,
+      minutes: options.minutes,
+      version: (await view()).cart.version,
+    });
+  await limit(299);
+  await page.reload();
+  const before = await view();
+  expect(before).toMatchObject({
+    cart: { rules: { spend: 299, allergens: [] } },
+    pending: null,
+    orders: [],
+    items: options.empty ? [] : [{ id: "D0008", quantity: 1 }],
+    total: options.empty ? 0 : 286,
+  });
+  const reload = async (expected: object) => {
+    await page.reload();
+    expect(await view()).toEqual(expected);
+  };
+  return { send, view, before, reload, edit, limit, profile, post, login };
+}
+
+for (const width of [390, 1440]) {
+  for (const [prompt, answer] of [
+    [remaining, "₹13 left"],
+    [replacement, "D0020"],
+    [eta, "55 min"],
+  ]) {
+    test("cart advice " + width + " " + prompt, async ({ page }) => {
+      const { send, view, before, reload } = await cartCase(page, width, {
+        minutes: prompt === remaining ? undefined : 50,
+      });
+      expect(Math.ceil(before.eta)).toBe(55);
+      if (prompt === remaining) await send("Preview my cart", "Reply yes");
+      await send(prompt, answer);
+      const reply = page.locator(".reply").last();
+      if (prompt === remaining) {
+        await expect(reply).toContainText("1 × Masala Dosa (Regular)");
+        await expect(reply).toContainText("₹286");
+        await expect(reply).toContainText("₹299");
+      }
+      if (prompt === replacement) {
+        await expect(reply).toContainText(/55 min.*50/);
+        await expect(reply).toContainText(/D0020.*₹286.*37 min/);
+      }
+      expect(await view()).toEqual(before);
+      await send("Yes", "fresh preview");
+      await reload(before);
+      if (prompt === eta) {
+        await page.getByRole("button", { name: "Preview order" }).click();
+        await expect(page.locator(".feedback")).toContainText("50 minute limit");
+        expect(await view()).toEqual(before);
+      }
+    });
+  }
+  test("order budget changes only the saved cap " + width, async ({ page }) => {
+    const { send, before, reload } = await cartCase(page, width, { minutes: 60 });
+    await send(setBudget, "₹4 left");
+    await expect(page.locator(".reply").last()).toContainText("₹290");
+    await reload({
+      ...before,
+      cart: {
+        version: before.cart.version + 1,
+        rules: { ...before.cart.rules, spend: 290 },
+      },
+    });
+    await page.getByText(/Order limits/).click();
+    await expect(page.getByLabel("Max total")).toHaveValue("290");
+    await page.goto("/profile");
+    await expect(page.getByLabel("Default budget")).toHaveValue("500");
+  });
+
+  test("saved milk refusal and profile recovery " + width, async ({ page }) => {
+    const { send, view, before, profile, limit, reload, edit, login, post } = await cartCase(page, width, {
+      empty: true,
+      milk: true,
+    });
+    await page.getByLabel("Dish name or ID").fill("D0601");
+    await page.getByRole("button", { name: "Search menu" }).click();
+    await page.getByRole("button", { name: "Add D0601" }).click();
+    await expect(page.locator(".feedback")).toContainText("contains dairy");
+    // Exercise both orders so each wording is also the first turn of a fresh session.
+    const prompts = [namedPaneer, namedPaneer + noOrder];
+    for (const prompt of width === 390 ? prompts : prompts.reverse()) {
+      await send(prompt, "contains dairy");
+      await expect(page.locator(".reply").last()).toContainText("D0601");
+      await expect(page.locator(".thread article").last()).toContainText("get_menu");
+      await reload(before);
+    }
+    await profile([]);
+    await limit(600);
+    await send(addDosa, "₹286");
+    expect(await view()).toMatchObject({
+      items: [{ id: "D0008", quantity: 1 }],
+      total: 286,
+      orders: [],
+      pending: null,
+      cart: { rules: { spend: 600, allergens: [] } },
+    });
+    await edit(0);
+    await post("logout", {});
+    await post("login", login);
+    await page.reload();
+    await send(addDosa, "₹286");
+    expect(await view()).toMatchObject({
+      items: [{ id: "D0008", quantity: 1 }],
+      total: 286,
+      pending: null,
+      orders: [],
+    });
+  });
+
+  test("chat milk persists across profile save and login " + width, async ({ page }) => {
+    const { send, view, before, profile, limit, reload, post, login, edit } = await cartCase(page, width, {
+      empty: true,
+    });
+    await send(milk, "contains dairy");
+    await expect(page.locator(".reply").last()).toContainText("Profile");
+    await send("Add it anyway", "override");
+    await reload({
+      ...before,
+      cart: {
+        version: before.cart.version + 1,
+        rules: { ...before.cart.rules, allergens: ["dairy"] },
+      },
+    });
+    await profile([]);
+    await limit(600);
+    for (const fresh of [false, true]) {
+      if (fresh) {
+        await post("logout", {});
+        await post("login", login);
+        await page.reload();
+      }
+      await send(namedPaneer, "contains dairy");
+      await send(addDosa, "₹286");
+      expect(await view()).toMatchObject({
+        items: [{ id: "D0008", quantity: 1 }],
+        total: 286,
+        orders: [],
+        pending: null,
+        cart: { rules: { spend: 600, allergens: ["dairy"] } },
+      });
+      await edit(0);
+    }
+  });
+
+  test("exact IDs, conflicting venue and scoped non-consent " + width, async ({ page }) => {
+    const { send, view, before, reload } = await cartCase(page, width, { empty: true });
+    await send(chicken, "veg diet");
+    await send(wrongPlace, "?");
+    await reload(before);
+    await limit(600);
+    await send(addDosa + noOrder, "₹286");
+    expect(await view()).toMatchObject({
+      items: [{ id: "D0008", quantity: 1 }],
+      total: 286,
+      orders: [],
+      pending: null,
+    });
+  });
+
+  test("refused quantity recovers after chat and external updates " + width, async ({ page }) => {
+    const { send, view, before, edit } = await cartCase(page, width);
+    await refusedQuantity(page);
+    expect(await view()).toEqual(before);
+    await send(removeDosa, "₹0");
+    const feedback = page.locator(".feedback");
+    await expect(feedback).not.toContainText("exceeds");
+    await expect(page.locator(".total")).toContainText("₹0");
+    await send(addDosa, "₹286");
+    await expect(feedback).not.toContainText("exceeds");
+    await refusedQuantity(page);
+    await edit(0);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.locator(".total")).toContainText("₹0");
+    await expect(feedback).not.toContainText("exceeds");
+    expect(await view()).toMatchObject({ items: [], total: 0, pending: null, orders: [] });
+  });
+
+  test("manual filters and delayed edit feedback " + width, async ({ page }) => {
+    const { view, edit } = await cartCase(page, width);
+    await page.getByLabel("Dish name or ID").fill("Masala Dosa");
+    await page.getByRole("combobox", { name: "Diet" }).selectOption("yes");
+    await page.getByText("Spice, price, rating & delivery").click();
+    await page.getByLabel("Max price").fill("298");
+    await page.getByLabel("Max ETA").fill("50");
+    await page.getByRole("button", { name: "Search menu" }).click();
+    await expect(page.getByRole("button", { name: "Add D0020" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add D0008" })).toHaveCount(0);
+    const held = Promise.withResolvers<void>(),
+      release = Promise.withResolvers<void>();
+    await page.route("**/api/account/commerce", async (route) => {
+      if (route.request().postDataJSON().action !== "edit") return route.continue();
+      const response = await route.fetch();
+      expect(response.status()).toBe(400);
+      held.resolve();
+      await release.promise;
+      await route.fulfill({ response });
+    });
+    await page.getByLabel("Quantity").fill("2");
+    await page.getByRole("button", { name: "Update", exact: true }).click();
+    await held.promise;
+    try {
+      await edit(0);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(page.locator(".total")).toContainText("₹0");
+    } finally {
+      release.resolve();
+    }
+    await expect(page.getByRole("button", { name: "Search menu" })).toBeEnabled();
+    await expect(page.locator(".feedback")).not.toContainText("exceeds");
+    expect(await view()).toMatchObject({ items: [], total: 0, pending: null, orders: [] });
+  });
+}
+
+test("a lost edit response refreshes saved quantities and preserves unrelated input", async ({ page }) => {
+  const { view, before } = await cartCase(page, 390);
+  const name = page.getByLabel("Dish name or ID");
+  await name.fill("unsubmitted search");
+  await page.route("**/api/account/commerce", async (route) => {
+    if (route.request().postDataJSON().action !== "edit") return route.continue();
+    await route.abort();
+  });
+  const quantity = page.getByLabel("Quantity");
+  await quantity.fill("2");
+  await page.getByRole("button", { name: "Update", exact: true }).click();
+  await expect(page.locator(".feedback")).toContainText("Could not connect");
+  await expect(quantity).toHaveValue("1");
+  await expect(name).toHaveValue("unsubmitted search");
+  expect(await view()).toEqual(before);
+});
+
+test("an old advice parsing error can expire without clearing a real allergy", async ({ page }) => {
+  const url = new URL(process.env.DATABASE_URL!);
+  if (url.hostname !== "127.0.0.1" || url.port !== "55432") throw Error("Disposable database required");
+  const { send, view, login, profile, limit } = await cartCase(page, 390, { empty: true });
+  await send(replacement, "empty");
+  const sql = postgres(url.href);
+  try {
+    await sql`UPDATE genie_turns SET state = state || '{"question":"diet"}'::jsonb
+      WHERE owner=(SELECT id FROM users WHERE email=${login.email}) AND request=${replacement}`;
+  } finally {
+    await sql.end();
+  }
+  await profile([]);
+  await limit(600);
+  await page.reload();
+  await send(addDosa, "₹286");
+  await send("I am allergic to sesame", "can’t verify");
+  await send(replacement, "D0020");
+  await profile([]);
+  await page.reload();
+  await send("Make it two", "can’t verify");
+  expect(await view()).toMatchObject({
+    items: [{ id: "D0008", quantity: 1 }],
+    total: 286,
+    orders: [],
+    pending: null,
+  });
+});
+
+test("a misspelled city needs confirmation before adding to an empty cart", async ({ page }) => {
+  const { send, view } = await startDosaTest(page);
+  await send("Order D0008 for delivery to Benguluru", "Bengaluru city centre");
+  expect(await view()).toMatchObject({ items: [], pending: null, orders: [] });
+  await send("continue", "Reply yes");
+  expect(await view()).toMatchObject({
+    items: [{ id: "D0008", quantity: 1 }],
+    pending: { summary: { address: "Bengaluru city centre" } },
+    orders: [],
+  });
+});
+
+test("an explicit saved city centre works without a separate address", async ({ page }) => {
+  const { send, view } = await startDosaTest(page);
+  await send(reviewOnly.replace("'", "’"), "cart is empty");
+  await send("Order D0008 for delivery to Bengaluru city centre", "Reply yes");
+  expect(await view()).toMatchObject({
+    total: 286,
+    pending: { summary: { address: "Bengaluru city centre" } },
+    orders: [],
+  });
+});
+
+test("continue cannot substitute the city centre for a specific address", async ({ page }) => {
+  const { send, view } = await startDosaTest(page);
+  await send("Order D0008 for delivery to Whitefield, Bengaluru", "Update Profile");
+  await send("continue", "coordinates");
+  expect(await view()).toMatchObject({ items: [], pending: null, orders: [] });
+  await page.getByLabel("Draft receipt").getByRole("link").click();
+  await expect(page.getByText(/Enter a delivery address above/)).toBeVisible();
+  await page.getByLabel("Delivery address").fill("Whitefield, Bengaluru");
+  await expect(page.getByLabel("I confirm")).toBeVisible();
 });
 for (const width of [390, 1440])
   test("receipt, session isolation and idle reset " + width, async ({ page, browser }) => {

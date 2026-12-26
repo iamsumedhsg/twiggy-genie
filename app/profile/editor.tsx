@@ -31,7 +31,8 @@ export default function Editor({ profile }: { profile?: Profile }) {
             <label>Latitude<input required type="number" name="lat" min={-90} max={90} step="any" defaultValue={profile?.address ? profile.lat : ""} /></label>
             <label>Longitude<input required type="number" name="lng" min={-180} max={180} step="any" defaultValue={profile?.address ? profile.lng : ""} /></label>
             <label><input type="checkbox" required checked={confirmed} onChange={event => confirm(event.target.checked)} /> I confirm these coordinates match my address.</label>
-          </div> : <p>Using {city} city centre ({centres[city].join(", ")}).</p>}
+          </div> : <p>Using {city} city centre ({centres[city].join(", ")}). No confirmation needed.
+            Enter a delivery address above to show and confirm its coordinates.</p>}
           <h2>Food preferences</h2>
           <label>Diet<select name="diet" required defaultValue={profile?.diet ?? ""}>
             <option disabled value="">Choose a diet</option>
