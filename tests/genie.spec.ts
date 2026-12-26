@@ -403,7 +403,7 @@ for (const width of [390, 1440]) {
   });
 
   test("exact IDs, conflicting venue and scoped non-consent " + width, async ({ page }) => {
-    const { send, view, before, reload } = await cartCase(page, width, { empty: true });
+    const { send, view, before, reload, limit } = await cartCase(page, width, { empty: true });
     await send(chicken, "veg diet");
     await send(wrongPlace, "?");
     await reload(before);
