@@ -17,7 +17,7 @@ export const describe = (d: Dish) =>
   d.spice_level;
 export const lines = (c: Pick<Cart, "items" | "total">) =>
   c.items.map((i) => i.quantity + " × " + i.name).join(", ") + " · ₹" + c.total;
-type Advice = { compare?: number; suggest?: boolean; maxPrice?: number; hindi?: boolean };
+type Advice = { compare?: number | "saved"; suggest?: boolean; maxPrice?: number; hindi?: boolean };
 type Read = {
   (name: "view_cart"): Promise<Cart>;
   (name: "search_restaurants", filters: Filters): Promise<{ menu: { items: Dish[] }[] }>;
@@ -32,7 +32,7 @@ export function cartAdvice(message: string): Advice | undefined {
     .replace(/’/g, "'")
     .replace(noCheckout, "")
     .replace(
-      /[,;.!?]?\s+(?:please )?(?:(?:do not|don't) change (?:my |the )?cart(?: or (?:my |the )?limits)?|without changing (?:my |the )?cart(?: or (?:placing an order|limits))?)[.!?]*$/,
+      /[,;.!?]?\s+(?:please )?(?:(?:do not|don't) change (?:anything|(?:my |the )?cart(?: or (?:my |the )?limits)?)|without changing (?:my |the )?cart(?: or (?:placing an order|limits))?|without (?:making )?(?:any )?changes|no changes)[.!?]*$/,
       "",
     )
     .replace(/^please /, "")
@@ -43,24 +43,26 @@ export function cartAdvice(message: string): Advice | undefined {
     )
   )
     return { hindi: true };
-  const clauses = text.replace(/\b(?:(?:my|the) )?(?:current )?cart\b/g, "cart").split(/,? and /);
+  const normalized = text.replace(/\b(?:(?:my|the) )?(?:current )?cart\b/g, "cart");
+  const clauses = normalized.split(/,? and /);
   const reads = [
-    /^(?:review|check) cart$/,
+    /^(?:review|check|show(?: me)?|summari[sz]e) cart$/,
     /^what(?:'s| is) (?:currently )?in cart$/,
-    /^(?:how much (?:of my )?budget (?:is left|remains|do i have left)|(?:my )?remaining budget)$/,
+    /^(?:how much (?:of my )?budget (?:is left|remains|(?:do )?i have left)|(?:my )?remaining budget)$/,
     /^(?:how long (?:is cart expected to take|will cart take)|when will cart arrive)$/,
-    /^(?:what(?:'s| is) )?(?:cart eta|the eta for cart)$/,
+    /^(?:what(?:'s| is) )?(?:cart eta|(?:the )?eta (?:for|of) cart)$/,
   ];
   if (clauses.every((clause) => reads.some((pattern) => pattern.test(clause)))) return {};
   const deadline =
-    /^(?:can|will) (?:my |the )?(?:current )?cart (?:arrive|be delivered) (?:within|in|by) (?:my )?(\d+)[ -]?(?:minutes?|mins?)(?: limit)?([?.;,]?\s+.*)?$/.exec(
-      text,
+    /^(?:can|could|will|would) (?:cart|it) (?:arrive|be delivered) (?:on time|(?:within|in|by) (?:my )?(\d+)[ -]?(?:minutes?|mins?)(?: limit)?)([?.;,]?\s+.*)?$/.exec(
+      normalized,
     );
-  if (!deadline || !Number.isSafeInteger(+deadline[1]) || +deadline[1] <= 0) return;
-  const compare = Number(deadline[1]);
+  if (!deadline) return;
+  const compare = deadline[1] ? Number(deadline[1]) : "saved";
+  if (compare !== "saved" && (!Number.isSafeInteger(compare) || compare <= 0)) return;
   if (!deadline[2]) return { compare };
   const suggestion =
-    /^[?.;,]?\s+(?:if not,? )?(?:please )?(?:suggest|show|find)(?: me)? (?:an? )?(?:suitable |faster )?(?:alternative|replacement)(?: ((?:under|below|up to|within|less than) (?:rs\.?|inr|₹)?\s*[\d,]+))?$/.exec(
+    /^[?.;,]?\s+(?:and )?(?:if not,? )?(?:please )?(?:suggest|show|find)(?: me)? (?:an? )?(?:suitable |faster )?(?:alternative|replacement)(?: ((?:under|below|up to|within|less than) (?:rs\.?|inr|₹)?\s*[\d,]+))?$/.exec(
       deadline[2],
     );
   if (!suggestion) return;
@@ -79,13 +81,16 @@ export function balance(cart: Cart, budget: number, hindi = false) {
 }
 
 export async function advise(request: Advice, cart: Cart, budget: number, read: Read) {
-  const { compare, suggest, hindi } = request;
+  const { suggest, hindi } = request;
+  const compare = request.compare === "saved" ? cart.rules.minutes : request.compare;
   const funds = balance(cart, budget, hindi);
-  if (!cart.items.length) return (hindi ? "Cart khaali hai." : "Your cart is empty.") + "\n" + funds;
+  if (!cart.items.length)
+    return (hindi ? "Cart khaali hai." : "Your cart is empty.") + " · ₹" + cart.total + "\n" + funds;
   const late = compare && cart.eta > compare;
   const timing =
     Math.ceil(cart.eta) + " min" + (compare ? (late ? " exceeds " : " is within ") + compare + " min" : "");
   const summary = (hindi ? "Cart mein " : "Your cart · ") + lines(cart) + "\n" + funds + "\n" + timing;
+  if (request.compare === "saved" && !compare) return summary + "\nWhat delivery deadline should I check?";
   if (!late || !suggest) return summary;
 
   const restaurant = cart.items[0].restaurant_id;

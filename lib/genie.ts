@@ -22,6 +22,8 @@ import { compact } from "./agents/contracts";
 import { cap, display, noCheckout, reconcile } from "./agents/reconcile";
 import { advise, balance, cartAdvice, describe, lines } from "./agents/advice";
 import { filters } from "./menu";
+import dishes from "../twiggy_genie_v1/dishes.json";
+import restaurants from "../twiggy_genie_v1/restaurants.json";
 type Cart = View["cart"] & Pick<View, "items" | "total" | "eta"> & { latestOrder?: string };
 type Receipt = { confirmation: string; summary: NonNullable<View["pending"]>["summary"] };
 type Order = { order: { id: string; status: string } };
@@ -41,12 +43,28 @@ const parseCount = (count: string) =>
 const yes = /^(yes|haan|ha|ji haan|yes please|confirm|yes confirm|haan ji)[.! ]*$/i;
 const no = /^(no|nope|nahi|cancel|rehne do|decline)(,? rehne do)?[.! ]*$/i;
 
+// The seed is a vocabulary and routing hint only. Eligible search hides
+// restricted dishes, so verify the ID and labels against the live menu.
+const venues = new Map(restaurants.map(({ id, name }) => [id, name.toLowerCase()]));
+const labels = new Map(
+  dishes.map(({ id, name, restaurant_id }) => [id, { name: name.toLowerCase(), restaurant: restaurant_id }]),
+);
 function explicitAdd(message: string) {
+  const request = message.replace(noCheckout, "").replace(/\((D\d{4})\)/i, "$1");
   const match =
     /^(?:(?:my allergy is|i am allergic to) [a-z _-]+[.,]\s*)?(?:please )?add (?:([a-z ()&'-]+) )?(D\d{4})(?: from ([a-z &'-]+ \d{1,3}))?(?: to (?:my |the )?cart)?[.!]*$/i.exec(
-      message.replace(noCheckout, ""),
+      request,
     );
-  if (match) return { id: match[2].toUpperCase(), name: match[1], venue: match[3] };
+  if (!match) return;
+  const [, name, code, venue] = match;
+  const id = code.toUpperCase();
+  const label = labels.get(id);
+  const matches =
+    !!label &&
+    (!name || name.toLowerCase() === label.name) &&
+    (!venue || venue.toLowerCase() === venues.get(label.restaurant));
+  const plain = matches && /^(?:please )?add /i.test(request);
+  return { id, name, venue, plain, matches, restaurant: label?.restaurant };
 }
 
 export async function respond(
@@ -154,7 +172,7 @@ export async function respond(
       if (
         (start > 0 || history.length < 4) &&
         pendingDiet.length &&
-        pendingDiet.every((turn) => cartAdvice(turn.user))
+        pendingDiet.every((turn) => cartAdvice(turn.user) || explicitAdd(turn.user)?.plain)
       )
         delete state.question;
     }
@@ -188,6 +206,15 @@ export async function respond(
     ).catch((error: unknown) => ({ action: undefined, extraction: undefined, error }));
     const a = result.action;
     const failed = !a || !result.extraction || signal.aborted;
+    // Ignore evidence found only inside the exact dish label. A separate
+    // declaration still goes through both the model and the literal parser.
+    if (exactAdd?.matches && exactAdd.name && result.extraction) {
+      const { name } = exactAdd;
+      const outside = message.slice(0, message.search(/\badd /i));
+      const keep = (evidence: string) => !name.includes(evidence) || outside.includes(evidence);
+      result.extraction.allergens = result.extraction.allergens.filter((a) => keep(a.evidence));
+      result.extraction.unresolved = result.extraction.unresolved.filter(keep);
+    }
     const {
       changes: limits,
       budgetCommand,
@@ -253,6 +280,7 @@ export async function respond(
     const retry = previous.retry;
     const resume =
       retry &&
+      !noCheckout.test(message) &&
       retry.owner === owner &&
       retry.version === beforeVersion &&
       a.action === "limits" &&
@@ -264,16 +292,17 @@ export async function respond(
     if (budgetCommand && !resume) return balance(cart, profile.budget, hi);
     if (noCheckout.test(message) && !exactAdd && a.action !== "add") return choose + save;
     if (exactAdd) {
-      const { id, name, venue } = exactAdd;
+      const { id, name, venue, restaurant } = exactAdd;
       if (venue || name) {
-        const { menu } = await tool("search_restaurants", venue ? {} : { text: id });
-        const places = menu
-          .flatMap((group) => group.items.slice(0, 1))
-          .filter((d) => !venue || d.restaurant.toLowerCase() === venue.toLowerCase());
-        if (places.length !== 1) return "Which restaurant should I check for " + id + "?" + save;
-        const { menu: full } = await tool("get_menu", { restaurant: places[0].restaurant_id });
-        const dish = full.flatMap((g) => g.items).find((d) => d.id === id);
-        if (!dish || (name && dish.name.toLowerCase() !== name.toLowerCase()))
+        if (!restaurant) return "Which restaurant should I check for " + id + "?" + save;
+        const { menu } = await tool("get_menu", { restaurant });
+        const dish = menu.flatMap((g) => g.items).find((d) => d.id === id);
+        if (
+          !dish ||
+          dish.city !== profile.city ||
+          (name && dish.name.toLowerCase() !== name.toLowerCase()) ||
+          (venue && dish.restaurant.toLowerCase() !== venue.toLowerCase())
+        )
           return "The name or restaurant doesn’t match " + id + ". Which dish ID should I use?" + save;
         const conflict = dish.allergens.find(
           (item) => profile.allergens.includes(item) || cart.rules.allergens.includes(item),

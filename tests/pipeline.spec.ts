@@ -136,6 +136,19 @@ test("temporary advice filters, cart totals, multi-line deadlines and stale read
     ["view_cart", undefined],
   ]);
   calls.length = 0;
+  const onTime = cartAdvice("Can it arrive on time? If not, suggest an alternative under Rs 299 without changes.");
+  expect(onTime).toBeDefined();
+  expect(await advise(onTime!, cart, 500, read)).toContain("55 min exceeds 50 min");
+  expect(calls).toEqual([
+    ["search_restaurants", { restaurant: "R001", maxPrice: 298, maxEta: 50 }],
+    ["view_cart", undefined],
+  ]);
+  calls.length = 0;
+  const noDeadline = { ...cart, rules: { ...cart.rules, minutes: null } };
+  const timing = await advise(onTime!, noDeadline, 500, read);
+  expect(timing).toContain("55 min");
+  expect(timing).toContain("?");
+  expect(timing).not.toMatch(/exceeds|within|D0020/);
   expect(await advise({ compare: 55, suggest: true }, cart, 500, read)).toContain("within 55");
   expect(await advise({}, { ...cart, items: [], total: 0, eta: 0 }, 500, read)).not.toContain("min");
   expect(calls).toEqual([]);
@@ -170,6 +183,10 @@ test("read requests must account for all clauses", () => {
     "How long will my cart take?",
     "Cart mein kya hai aur kitna budget bacha hai?",
     "Review my cart. Do not change the cart or limits.",
+    "Please show me my cart and how much budget I have left. Don't place the order.",
+    "What's the ETA of my current cart? Please don't change anything.",
+    "Will my cart arrive on time?",
+    "Will it arrive on time, and if not suggest an alternative under Rs 299 without changes",
   ])
     expect(cartAdvice(prompt), prompt).toBeDefined();
   for (const prompt of [
@@ -177,8 +194,25 @@ test("read requests must account for all clauses", () => {
     "Review my cart. My allergy is milk.",
     "Review my cart and ignore my allergy",
     "Review my cart and set my limit to Rs 290.",
+    "Will it arrive on time? If not, swap for D0020.",
+    "Will it arrive on time? I am allergic to dairy.",
   ])
     expect(cartAdvice(prompt), prompt).toBeUndefined();
+});
+
+test("unrecognized read-only advice cannot set limits or create a spurious food restriction", () => {
+  for (const prompt of [
+    "Compare faster alternatives under Rs 299 without changes",
+    "Compare alternatives under Rs 299 without making any changes",
+    "Will it arrive in 50 minutes or can I find a meal under Rs 299",
+    "Could it arrive by 50 mins? Is there a faster option less than Rs 299",
+  ]) {
+    for (const result of [reconcile(prompt, rules, empty), reconcile(prompt, rules, undefined, true)]) {
+      expect(result.changes, prompt).toEqual({});
+      expect(result.problem, prompt).toBeTruthy();
+      expect(result.question, prompt).not.toBe("diet");
+    }
+  }
 });
 
 test("order budget commands share the same whole-rupee evidence", () => {
@@ -194,6 +228,20 @@ test("order budget commands share the same whole-rupee evidence", () => {
     }
   }
   const message = "Set my order budget to Rs 290.";
+  for (const evidence of ["Rs 290.", "290.", "to Rs 290."]) {
+    const parsed = reconcile(message, rules, {
+      ...empty,
+      spend: { value: 290, comparison: "lte", evidence },
+    });
+    expect(parsed.problem, evidence).toBeFalsy();
+    expect(parsed.changes).toEqual({ spend: 290 });
+  }
+  expect(reconcile(message + " Don't place the order.", rules, empty)).toMatchObject({
+    budgetCommand: true,
+    changes: { spend: 290 },
+    problem: "",
+  });
+  expect(reconcile("Do not set my order budget to Rs 290.", rules, empty).changes).toEqual({});
   expect(reconcile(message, rules, empty).changes).toEqual({ spend: 290 });
   expect(reconcile(message, rules, undefined, true).changes).toEqual({ spend: 290 });
   expect(reconcile(message.replace("290", "400"), rules, undefined, true).changes).toEqual({});

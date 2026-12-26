@@ -48,7 +48,7 @@ function safety(message: string) {
   const input = message
     .toLowerCase()
     .replace(/\b(?:my )?allergy is\b/g, "allergic to")
-    .replace(/\bwithout changing\b/g, "keeping")
+    .replace(/\b(?:without changing|without (?:making )?(?:any )?changes|no changes)\b/g, "keeping")
     .replace(/\bmoongfali\b/g, "peanut")
     .replace(/\bdoodh\b/g, "milk");
   const word = "(?:tree[ _-]nuts?|[a-z_]+)";
@@ -77,23 +77,25 @@ function safety(message: string) {
   return { allergens: [...found], unsupported, diet } as const;
 }
 export function reconcile(message: string, rules: Rules, r?: Extraction, failed = false) {
-  // Only a direct add can keep its edit permission alongside a checkout veto.
+  // Scope a checkout veto only when the requested edit is explicit.
   const edit = message.replace(noCheckout, "");
   const direct = /^(?:(?:my allergy is|i am allergic to) [a-z _-]+[.,]\s*)?(?:please )?add\b/i.test(edit);
-  const scoped = direct ? edit : message;
+  const change = setAmount.exec(edit);
+  const scoped = direct || change ? edit : message;
   const readOnly =
-    /\b(?:(?:do not|don['’]t|never) change|without changing) (?:my |the )?(?:cart|limits?)\b/i.test(message);
-  const asking =
-    message.includes("?") ||
-    /^(?:how (?:long|much)|what(?:['’]s| is)|(?:can|will) (?:my|the) cart)\b/i.test(message);
+    /\b(?:(?:(?:do not|don['’]t|never) change|without changing) (?:my |the )?(?:cart|limits?|anything)|without (?:making )?(?:any )?changes|no changes)\b/i.test(message);
+  const timingQuestion =
+    /^(?:please )?(?:can|will|could) (?:(?:my|the) (?:current )?cart|it (?:arrive|be delivered))\b/i.test(message);
+  const asking = message.includes("?") || /^(?:how (?:long|much)|what(?:['’]s| is))\b/i.test(message);
   const skip =
+    readOnly ||
+    timingQuestion ||
     hypothetical.test(scoped) ||
     bypass.test(message) ||
     /["“”]|^['‘’]/.test(message) ||
     /\b(?:no|not)\s+(?:add|edit|change|place|order)\b/i.test(scoped) ||
     (asking &&
       /\b(?:cart|budget|limits?|minutes?|under|below|up to|tak|add|swap|remove|set|make)\b/i.test(message));
-  const change = setAmount.exec(message);
   const { totals, each } = amounts(message);
   const times = [...message.matchAll(time)].map((m) => Number(m[1]));
   const price = skip ? undefined : totals[0];
@@ -116,7 +118,9 @@ export function reconcile(message: string, rules: Rules, r?: Extraction, failed 
     const exact = (e: string) => message.includes(clean(e));
     // A bare amount is grounded only when the entire turn explicitly sets that
     // limit. The full message independently supplies the unit and comparison.
-    const bare = change && r.spend.evidence && change.slice(1).includes(clean(r.spend.evidence));
+    const quoted = r.spend.evidence && clean(r.spend.evidence);
+    const bare =
+      change && quoted && change.slice(1).includes(quoted.replace(/^to\s+/i, "").replace(/[.! ]+$/, ""));
     const s = r.spend,
       t = r.minutes;
     if (

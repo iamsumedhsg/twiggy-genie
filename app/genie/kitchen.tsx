@@ -20,10 +20,11 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
   const { cart, items, orders, pending: preview } = view;
   const { version, rules } = cart;
   const draft = memory?.version === version ? memory : undefined;
-  const latest = useRef(0);
+  const requested = useRef(0);
+  const completed = useRef(0);
   const [editing, setEditing] = useState(false);
   const syncCart = useCallback(async () => {
-    const sequence = ++latest.current;
+    const sequence = ++requested.current;
     try {
       const response = await fetch("/api/account/commerce", {
         method: "POST",
@@ -36,12 +37,17 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
       }
       if (!response.ok) throw Error();
       const fresh: View = await response.json();
-      if (sequence !== latest.current) return;
+      // A slow connection can have several polls in flight. Only a newer
+      // completed request can supersede this snapshot.
+      if (sequence < completed.current) return;
+      completed.current = sequence;
       setSyncError("");
       setView((old) => (fresh.cart.version >= old.cart.version ? fresh : old));
       return fresh;
     } catch {
-      if (sequence === latest.current) setSyncError("Cart sync interrupted. Refresh to retry.");
+      if (sequence < completed.current) return;
+      completed.current = sequence;
+      setSyncError("Cart sync interrupted. Refresh to retry.");
     }
   }, []);
   const refresh = useCallback(async () => {
@@ -71,13 +77,13 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
         if (outcome.status === "refused" && "version" in input) {
           setMessage("");
           setRefusal({ version: input.version, error: outcome.error });
-          if (outcome.reason !== "stale") return "refused";
+          if (outcome.reason === "stale") await syncCart();
+        } else if (input.action !== "search") {
+          await syncCart();
         }
-        if (input.action !== "search") {
-          const saved = await syncCart();
-          if (saved && input.action === "edit" && saved.cart.version === input.version) return "refused";
-        }
-        return;
+        // A concurrent poll may have supplied the authoritative view instead.
+        // The form is keyed by version and only survives an unchanged cart.
+        return "reset";
       }
       const result: Result = outcome.result;
       if (result.menu) return setMenu(result.menu);
@@ -286,8 +292,10 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
               onSubmit={async (e) => {
                 e.preventDefault();
                 const form = e.currentTarget;
-                const result = await edit(d.id, Number(new FormData(form).get("quantity")));
-                if (result === "refused" && form.isConnected) form.reset();
+                const field = form.elements.namedItem("quantity") as HTMLInputElement;
+                const submitted = field.value;
+                const result = await edit(d.id, Number(submitted));
+                if (result === "reset" && form.isConnected && field.value === submitted) form.reset();
               }}
             >
               {d.name} · {d.id} · ₹{d.price} × {d.quantity}

@@ -16,9 +16,13 @@ const replacement =
   "Can my current cart arrive within my 50-minute limit? If not, suggest a suitable alternative under Rs 299 without changing the cart or placing an order.";
 const eta = "How long is my current cart expected to take? Please do not change the cart or limits.";
 const setBudget = "Set my order budget to Rs 290.";
+const budgetOnly = "Set my order budget to Rs 600. Don't place the order.";
 const namedPaneer = "Add Kadai Paneer D0601 from Dosa Co 25 to my cart.";
+const paneerById = "Add Kadai Paneer D0601 to my cart.";
+const paneerInParens = "Add Kadai Paneer (D0601) to my cart.";
 const noOrder = " Do not place an order.";
 const milk = "My allergy is milk. Add D0601 to my cart.";
+const milkWithName = "My allergy is milk. " + paneerInParens + noOrder;
 const addDosa = "Add D0008 to my cart.";
 const wrongPlace = "Add Kadai Paneer D0601 from Chaat Hub 1 to my cart.";
 const chicken = "Add D0903 to my cart.";
@@ -32,10 +36,14 @@ const fixtures: Record<string, Record<string, unknown>> = {
   [eta]: { action: "set", quantity: 2 },
   [replacement]: { action: "swap", filters: { text: "D0020" }, requestPreview: true },
   [setBudget]: { action: "preview", requestPreview: true },
+  [budgetOnly]: { action: "limits" },
   [namedPaneer]: { action: "add", filters: { text: "Kadai Paneer" }, restaurantName: "Dosa Co 25" },
+  [paneerById]: { action: "add", filters: { text: "D0601" } },
+  [paneerInParens + noOrder]: { action: "add", filters: { text: "D0604" }, requestPreview: true },
   [namedPaneer + noOrder]: { action: "add", filters: { text: "D0604" }, requestPreview: true },
   [wrongPlace]: { action: "add", filters: { text: "D0601" } },
   [milk]: { action: "add", filters: { text: "D0601" } },
+  [milkWithName]: { action: "add", filters: { text: "D0604" }, requestPreview: true },
   [chicken]: { action: "add", filters: { text: "D0903" } },
   [addDosa]: { action: "add", filters: { text: "D0008" } },
   [addDosa + noOrder]: { action: "add", filters: { text: "D0008" }, requestPreview: true },
@@ -118,7 +126,10 @@ const provider = createServer(async (req, res) => {
         spend: { value: null, comparison: null, evidence: null },
         minutes:
           message === original ? { value: 30, evidence: "30 minutes" } : { value: null, evidence: null },
-        allergens: [],
+        allergens:
+          message === paneerInParens + noOrder || message === milkWithName
+            ? [{ name: "dairy", evidence: "Paneer" }]
+            : [],
         diet: null,
         dietEvidence: null,
         overrideEvidence: null,
@@ -282,6 +293,9 @@ for (const width of [390, 1440]) {
     [remaining, "₹13 left"],
     [replacement, "D0020"],
     [eta, "55 min"],
+    ["Please show my cart and how much budget I have left. Don't place the order.", "₹13 left"],
+    ["Will it arrive on time, and if not suggest an alternative under Rs 299 without changes", "D0020"],
+    ["What's the ETA of my current cart? Please don't change anything.", "55 min"],
   ]) {
     test("cart advice " + width + " " + prompt, async ({ page }) => {
       const { send, view, before, reload } = await cartCase(page, width, {
@@ -291,12 +305,12 @@ for (const width of [390, 1440]) {
       if (prompt === remaining) await send("Preview my cart", "Reply yes");
       await send(prompt, answer);
       const reply = page.locator(".reply").last();
-      if (prompt === remaining) {
+      if (answer === "₹13 left") {
         await expect(reply).toContainText("1 × Masala Dosa (Regular)");
         await expect(reply).toContainText("₹286");
         await expect(reply).toContainText("₹299");
       }
-      if (prompt === replacement) {
+      if (answer === "D0020") {
         await expect(reply).toContainText(/55 min.*50/);
         await expect(reply).toContainText(/D0020.*₹286.*37 min/);
       }
@@ -325,6 +339,20 @@ for (const width of [390, 1440]) {
     await expect(page.getByLabel("Max total")).toHaveValue("290");
     await page.goto("/profile");
     await expect(page.getByLabel("Default budget")).toHaveValue("500");
+  });
+
+  test("a budget change with a checkout veto never resumes a blocked edit " + width, async ({ page }) => {
+    const { send, before, reload } = await cartCase(page, width);
+    await send("Make it two", "₹572 exceeds");
+    await send(budgetOnly, "₹314 left");
+    await expect(page.locator(".thread article").last()).not.toContainText(
+      /add_to_cart|preview_order|place_order/,
+    );
+    await send("Yes", "fresh preview");
+    await reload({
+      ...before,
+      cart: { version: before.cart.version + 1, rules: { ...before.cart.rules, spend: 600 } },
+    });
   });
 
   test("saved milk refusal and profile recovery " + width, async ({ page }) => {
@@ -364,6 +392,36 @@ for (const width of [390, 1440]) {
       total: 286,
       pending: null,
       orders: [],
+    });
+  });
+
+  test("named dish ID without a venue distinguishes a dish from an allergy " + width, async ({ page }) => {
+    const { send, view, profile, before, reload } = await cartCase(page, width, { empty: true, milk: true });
+    for (const prompt of [paneerById, paneerInParens + noOrder]) {
+      await send(prompt, "contains dairy");
+      await expect(page.locator(".reply").last()).toContainText("D0601");
+      await expect(page.locator(".thread article").last()).toContainText("get_menu");
+      await reload(before);
+    }
+    // The extractor mistakes the dish name for a restriction and the planner proposes D0604.
+    await profile([]);
+    await send(paneerInParens + noOrder, "₹272");
+    expect(await view()).toMatchObject({
+      items: [{ id: "D0601", quantity: 1 }],
+      cart: { rules: { allergens: [] } },
+      orders: [],
+      pending: null,
+    });
+  });
+
+  test("milk declared alongside a named dish still binds " + width, async ({ page }) => {
+    const { send, view } = await cartCase(page, width, { empty: true });
+    await send(milkWithName, "contains dairy");
+    expect(await view()).toMatchObject({
+      items: [],
+      orders: [],
+      pending: null,
+      cart: { rules: { allergens: ["dairy"] } },
     });
   });
 
@@ -471,13 +529,26 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("a lost edit response refreshes saved quantities and preserves unrelated input", async ({ page }) => {
+test("a lost edit response restores the saved quantity even when a focus poll finishes first", async ({ page }) => {
   const { view, before } = await cartCase(page, 390);
   const name = page.getByLabel("Dish name or ID");
   await name.fill("unsubmitted search");
+  let recovering = false;
   await page.route("**/api/account/commerce", async (route) => {
-    if (route.request().postDataJSON().action !== "edit") return route.continue();
-    await route.abort();
+    const { action } = route.request().postDataJSON();
+    if (action === "edit") {
+      recovering = true;
+      return route.abort();
+    }
+    if (recovering && action === "view") {
+      recovering = false;
+      const poll = page.waitForResponse(
+        (r) => r.url().endsWith("/commerce") && r.request().postDataJSON().action === "view",
+      );
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await poll;
+    }
+    await route.continue();
   });
   const quantity = page.getByLabel("Quantity");
   await quantity.fill("2");
@@ -491,12 +562,13 @@ test("a lost edit response refreshes saved quantities and preserves unrelated in
 test("an old advice parsing error can expire without clearing a real allergy", async ({ page }) => {
   const url = new URL(process.env.DATABASE_URL!);
   if (url.hostname !== "127.0.0.1" || url.port !== "55432") throw Error("Disposable database required");
-  const { send, view, login, profile, limit } = await cartCase(page, 390, { empty: true });
+  const { send, view, login, profile, limit } = await cartCase(page, 390, { empty: true, milk: true });
   await send(replacement, "empty");
+  await send(namedPaneer, "contains dairy");
   const sql = postgres(url.href);
   try {
     await sql`UPDATE genie_turns SET state = state || '{"question":"diet"}'::jsonb
-      WHERE owner=(SELECT id FROM users WHERE email=${login.email}) AND request=${replacement}`;
+      WHERE owner=(SELECT id FROM users WHERE email=${login.email}) AND request IN (${replacement}, ${namedPaneer})`;
   } finally {
     await sql.end();
   }
@@ -504,6 +576,14 @@ test("an old advice parsing error can expire without clearing a real allergy", a
   await limit(600);
   await page.reload();
   await send(addDosa, "₹286");
+  await send(typo, "Bengaluru city centre");
+  await send("continue", "Reply yes");
+  expect(await view()).toMatchObject({
+    items: [{ id: "D0008", quantity: 1 }],
+    pending: { summary: { address: "Bengaluru city centre" } },
+    orders: [],
+  });
+  await send("No", "Confirmation dismissed");
   await send("I am allergic to sesame", "can’t verify");
   await send(replacement, "D0020");
   await profile([]);
@@ -558,12 +638,17 @@ for (const width of [390, 1440])
     const { login, origin, send } = await receiptJourney(page, width);
     expect(contexts.get(compound)?.history).toEqual([]);
     expect(contexts.get("continue")?.receipt.request?.dish).toBe("dal makhni");
-    const history = contexts.get("Show my cart")!.history;
+    // Cart reads bypass the model. Inspect the next planner request to verify
+    // that a locally answered question still counts toward the four exchanges.
+    const probe = "Something tasty";
+    expect(contexts.has("Show my cart")).toBe(false);
+    await send(probe, "What dish or cuisine");
+    const history = contexts.get(probe)!.history;
     expect(history.map((h) => h.user)).toEqual([
-      "second one",
       "No",
       "Order D1807 under 300 and deliver to Whitefield",
       "No",
+      "Show my cart",
     ]);
     expect(history.every((h) => !!h.genie)).toBe(true);
     const other = await browser.newContext({ baseURL: origin });
@@ -575,19 +660,21 @@ for (const width of [390, 1440])
         expect(await (await other.request.get("/api/genie")).json()).toEqual([]);
       };
       await signIn();
-      const data = { id: randomUUID(), message: "Show my cart" };
+      const data = { id: randomUUID(), message: probe };
       await other.request.post("/api/genie", { headers: { origin }, data });
-      expect(contexts.get("Show my cart")?.history).toEqual([]);
+      expect(contexts.get(probe)?.history).toEqual([]);
       expect((await other.request.post("/api/genie", { headers: { origin }, data })).status()).toBe(409);
       await other.request.post("/api/account/logout", { headers: { origin }, data: {} });
       await signIn();
       expect((await (await page.request.get("/api/genie")).json()).length).toBeGreaterThan(4);
       await sql`UPDATE genie_turns SET started=now()-interval '31 minutes' WHERE owner=(SELECT id FROM users WHERE email=${login.email})`;
       await page.reload();
-      await send("Show my cart", "272");
-      expect(contexts.get("Show my cart")?.history).toEqual([]);
-      expect(contexts.get("Show my cart")?.receipt.request).toBeUndefined();
+      contexts.delete(probe);
+      await send(probe, "What dish or cuisine");
+      expect(contexts.get(probe)?.history).toEqual([]);
+      expect(contexts.get(probe)?.receipt.request).toBeUndefined();
       await expect(page.locator(".question")).toHaveCount(1);
+      await send("Show my cart", "272");
     } finally {
       await sql.end();
       await other.close();
