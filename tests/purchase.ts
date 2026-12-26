@@ -72,4 +72,9 @@ export async function purchase(page: Page) {
   await accept("Confirm again");
   await expect(page.getByText(/Order ID /)).toHaveCount(2);
   await expect(page.getByText("Your cart is empty.")).toBeVisible();
+  await page.getByRole("link", { name: "Profile" }).click();
+  await expect(page.locator(".orders article")).toHaveCount(2);
+  await expect(page.locator(".orders")).toContainText("CANCELLED");
+  await page.getByRole("link", { name: "Track or cancel orders" }).click();
+  await expect(page.locator("#orders")).toBeInViewport();
 }

@@ -1,62 +1,181 @@
-:root { color-scheme: light; --ink: #222e24; --paper: #f7f6ed; --edge: #d5d9ca; --green: #254736; }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
-header { border-bottom: 1px solid var(--edge); background: #fffef8; }
-.bar, main { width: min(1120px, 92%); margin: auto; }
-.bar, nav, .brand, .total { display: flex; align-items: center; }
-.bar { min-height: 80px; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-block: 12px; }
-nav { gap: clamp(12px, 3vw, 32px); flex-wrap: wrap; }
-a { color: var(--green); text-underline-offset: 4px; }
-nav a, .brand { text-decoration: none; }
-nav a:hover { text-decoration: underline; }
-.brand { gap: 10px; font: bold 1.55rem Georgia, serif; }
-.brand span { color: #aa4827; font: 2rem/1 system-ui; }
-.signup, button { padding: 9px 18px; border-radius: 24px; background: var(--green); color: white; border: 0; }
-main { padding: clamp(32px, 6vw, 80px) 0; }
-h1, h2 { font-family: Georgia, serif; font-weight: 500; line-height: 1.1; }
-h1 { font-size: clamp(2.6rem, 6vw, 5rem); letter-spacing: -.05em; margin: 0 0 28px; }
-h2 { font-size: 1.65rem; margin: 0 0 20px; }
-.account { max-width: 540px; margin: auto; }
-.panel, .fixture { border: 1px solid var(--edge); border-radius: 18px; padding: clamp(18px, 3vw, 32px); }
-.panel { background: #fffef8; }
-.workspace { display: grid; grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr); gap: 20px; align-items: start; }
-.history { display: grid; place-items: center; min-height: 180px; background: #f2f3e9; border-radius: 10px; text-align: center; }
-details { margin: 16px 0; }
-.cart { border-top: 5px solid #ba603b; }
-.total { justify-content: space-between; border-top: 1px solid var(--edge); padding: 16px 0; }
-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-label { display: block; font-weight: 600; }
-input, textarea, select, button { font: inherit; }
-input, textarea, select { border: 1px solid #acb5a5; border-radius: 8px; padding: 10px; background: #fffef8; color: var(--ink); }
-input, textarea { display: block; width: 100%; margin: 5px 0 16px; }
-button:disabled { background: #e0e5db; color: #526050; }
-.fixture { margin-top: 20px; border-style: dashed; font-size: .9rem; }
-.fixture label { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.fixture p, .panel > p:last-child { margin-bottom: 0; }
-:focus-visible { outline: 3px solid #ab4927; outline-offset: 3px; }
-.skip { position: absolute; left: 10px; top: -100px; background: white; padding: 8px; }
-.skip:focus { top: 4px; }
-@media (max-width: 700px) {
-  .workspace { grid-template-columns: 1fr; }
-  .bar { align-items: flex-start; flex-direction: column; }
+:root {
+  color-scheme: dark;
+  --bg: #17120f;
+  --panel: #201a17;
+  --raised: #2f2925;
+  --line: #544435;
+  --text: #ece0db;
+  --sub: #dac2af;
+  --amber: #ffb872;
+  --green: #9ed3aa;
+  --display: "Bricolage Grotesque Variable", sans-serif;
+  --mono: "Fira Code", monospace;
 }
-.account select { display: block; width: 100%; margin: 5px 0 16px; }
-.account .panel + .panel { margin-top: 20px; }
-.account input[type=checkbox] { display: inline; width: auto; }
-.account p, output { overflow-wrap: anywhere; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; }
-button:enabled { cursor: pointer; }
-[role=alert] { color: #923713; font-weight: 600; }
-.kitchen { margin-bottom: 24px; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); }
-.kitchen .panel { min-width: 0; overflow-wrap: anywhere; }
-.filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 12px; }
-.filters select { width: 100%; display: block; margin: 5px 0 16px; }
-.actions { align-items: center; }
-.dish { border-top: 1px solid var(--edge); margin-top: 14px; padding-top: 14px; }
-.dish button, .review button { margin-top: 8px; font-size: .9rem; padding: 9px 14px; }
-.results { max-height: 65vh; overflow: auto; margin-top: 16px; }
-.review, .feedback:not(:empty) { background: #f6e6ce; padding: 14px; border-radius: 12px; margin: 16px 0; }
-.review input { width: auto; display: inline; }
-.feedback { position: sticky; top: 6px; z-index: 1; font-weight: 600; }
-#cart { scroll-margin-top: 100px; }
-@media(max-width: 760px) { .kitchen { grid-template-columns: minmax(0,1fr); } }
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 "Spline Sans Variable", sans-serif;
+  overflow-wrap: anywhere;
+}
+h1,h2,h3 { font: 700 32px/1.15 var(--display); letter-spacing: -.02em; margin: 0 }
+h3 { font-size: 20px; margin: 12px 0 }
+p,small { color: var(--sub) }
+p:empty { display: none }
+code,.cost b,.open,.identifier { font: 500 13px var(--mono) }
+.open { color: var(--green) }
+a,summary { color: var(--amber); text-underline-offset: 4px; cursor: pointer }
+:focus-visible { outline: 3px solid #87ceff; outline-offset: 3px }
+.skip { position: fixed; top: -100px; background: var(--bg); padding: 10px; z-index: 10 }
+.skip:focus { top: 0 }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
+label { display: block; font-size: 14px; font-weight: 550 }
+input,textarea,select,button { font: inherit; color: inherit }
+input:not([type=checkbox]),textarea,select {
+  display: block;
+  width: 100%;
+  margin: 5px 0 14px;
+  border: 1px solid var(--line);
+  background: #120d0a;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+input[type=checkbox] { accent-color: var(--amber) }
+button,.heading a,.actions,.search,.heading,.heading span,.total,.pager,.cost,.identity,.wordmark {
+  display: flex; align-items: center; gap: 10px;
+}
+button,.heading a {
+  background: var(--amber); color: #4a2800; border: none; border-radius: 10px;
+  padding: 11px 17px; font-size: 14px; font-weight: 600; justify-content: center;
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+}
+button:disabled { opacity: .55; cursor: not-allowed }
+button:enabled:hover,.heading a:hover { filter: brightness(1.14) }
+.actions { flex-wrap: wrap }
+.actions button + button,.settings .heading button,footer button,.pager button {
+  background: var(--raised); color: var(--sub); border: 1px solid var(--line);
+}
+[role=alert] { color: #ffb4ab }
+.panel,.restaurant,.composer fieldset,.heading {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 20px; padding: 26px;
+}
+nav {
+  position: fixed; z-index: 4; left: 2vw; top: 50%; transform: translateY(-50%);
+  display: grid; gap: 18px; padding: 16px 8px; border-radius: 24px;
+  background: #241e1b; border: 1px solid var(--line); box-shadow: 0 10px 28px #0003;
+}
+nav a {
+  display: grid; place-content: center; justify-items: center; gap: 5px; width: 68px; height: 72px;
+  text-decoration: none; color: var(--sub); font-size: 12px; font-weight: 550; border-radius: 16px;
+}
+nav a:hover { background: var(--raised) }
+nav a[aria-current] {
+  background: var(--amber); color: #4a2800; transform: translateX(14px) scale(1.09);
+  box-shadow: 0 6px 22px #0004;
+}
+#chat,.account { min-height: 100svh; display: grid; place-content: center; text-align: center }
+.composer { width: clamp(480px,51vw,760px) }
+.composer h1,.composer a { display: flex; align-items: center; justify-content: center; gap: 12px }
+.composer h1 { font-size: clamp(28px,3.2vw,44px); margin-bottom: 26px }
+.composer svg,.wordmark { color: var(--amber) }
+.composer fieldset { background: #241e1b; padding: 22px; box-shadow: 0 20px 50px #0003 }
+.composer textarea { background: transparent; border: 0; padding: 0; font-size: 19px; resize: none }
+.composer textarea::placeholder { color: var(--sub) }
+.composer .actions,.total,.cost { justify-content: space-between }
+.composer button svg { color: inherit }
+.composer a { margin-top: 22px; text-decoration: none }
+.composer a:hover { text-decoration: underline }
+.kitchen,.settings,footer { margin: auto 5vw auto max(136px,14vw); min-width: 0 }
+#discover { min-height: 100svh; padding: 5svh 0; display: flex; flex-direction: column; gap: 16px }
+.heading { padding: 16px 22px; flex-wrap: wrap }
+.heading > :last-child { margin-left: auto }
+.heading span { color: var(--green) }
+.search input[name=text] { margin: 0; min-width: 0; background: var(--panel) }
+details { margin: 16px 0 }
+#discover details { margin: 10px 0 0 }
+summary svg { vertical-align: middle }
+.filters { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 0 12px; margin-top: 10px }
+.results { height: max(420px,calc(90svh - 200px)); overflow-y: auto; scrollbar-color: var(--line) transparent; padding: 0 12px 0 0 }
+.restaurant {
+  display: grid; grid-template-columns: .85fr repeat(3,minmax(0,1fr));
+  gap: 18px; padding: 22px; margin-bottom: 42px;
+}
+.venue { align-self: center }
+.venue p { font-size: 14px; margin: 6px 0 16px }
+.pager button { padding: 7px }
+.food {
+  position: relative; background: var(--raised); border: 1px solid var(--line); border-radius: 16px;
+  display: flex; flex-direction: column; gap: 6px; padding: 26px 16px 14px;
+  min-height: 190px; margin: 16px 0 -40px;
+}
+.food strong { font: 650 18px/1.2 var(--display) }
+.diet {
+  position: absolute; top: -12px; left: -6px; background: #1e5030; color: #b6edc2;
+  font-size: 12px; padding: 4px 10px; border-radius: 20px; text-transform: capitalize;
+}
+.diet.nonveg { background: #662e29; color: #ffb4ab }
+.diet.egg { background: #594320; color: #ffd489 }
+.identifier { position: absolute; top: 6px; right: 12px; font-size: 11px }
+.cost { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line) }
+.cost b { font-size: 16px }
+.cost button { padding: 7px 12px; gap: 4px }
+.cart { max-width: 720px; margin: 40px auto }
+.cart .heading { border: 0; padding: 0 0 16px }
+#cart,#orders { scroll-margin-top: 60px }
+.dish,.total { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px }
+.review,.feedback:not(:empty) { background: var(--raised); padding: 14px; border-radius: 12px; margin-top: 16px }
+.feedback:not(:empty) { position: sticky; z-index: 2; top: 8px; color: var(--amber); margin-inline: 15vw 5vw }
+footer { padding-bottom: 40px }
+.account { width: min(440px,92%); margin: auto; grid-template-columns: 1fr; gap: 20px }
+.wordmark { justify-content: center; font: 650 20px var(--display) }
+.account .panel { text-align: left }
+.account h2,.settings h2 { font-size: 24px; margin-bottom: 14px }
+.account button { width: 100% }
+.settings { padding: 7svh 0 }
+.columns { margin-top: 20px; display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px }
+.columns > * { min-width: 0 }
+.identity { gap: 16px; color: var(--sub); margin-bottom: 20px }
+.identity h2 { color: var(--text); margin-bottom: 4px }
+.identity span {
+  background: var(--green); color: #01391c; border-radius: 50%; display: grid;
+  place-content: center; width: 82px; height: 82px; flex: none; font: 700 36px var(--display);
+}
+.preferences form,.preferences > h3 { margin-left: 8% }
+.settings p { font-size: 14px }
+.side { display: flex; flex-direction: column; gap: 20px }
+.orders { flex: 1; max-height: 50svh; overflow: auto }
+@media(max-width:1100px) {
+  .restaurant { grid-template-columns: repeat(3,minmax(0,1fr)); padding: 16px; gap: 10px }
+  .venue { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+  .venue h3,.venue p { margin: 0 }
+  .pager { margin-left: auto }
+  .food { padding-inline: 10px }
+  .preferences form,.preferences > h3 { margin-left: 0 }
+  .columns { grid-template-columns: 1fr }
+}
+@media(max-width:800px) {
+  nav + main { height: calc(100dvh - 86px - env(safe-area-inset-bottom)); overflow-y: auto }
+  #chat { min-height: 100% }
+  nav { inset: auto 50% calc(10px + env(safe-area-inset-bottom)) auto; transform: translateX(50%); grid-auto-flow: column; padding: 4px 10px; gap: 14px }
+  nav a { height: 58px; width: 76px; gap: 2px }
+  nav a[aria-current] { transform: translateY(-6px) }
+  .composer { width: 92vw }
+  .composer h1 { font-size: 25px; gap: 6px }
+  .composer fieldset,.panel,.heading { padding: 16px }
+  .composer .actions { gap: 5px }
+  .composer button { padding: 9px; gap: 4px }
+  .settings,.kitchen,footer { margin-inline: 4vw }
+  .settings,footer { padding-bottom: 32px }
+  .heading h1,.heading h2 { font-size: 24px }
+  .heading span { order: 3; width: 100% }
+  .heading a,.search button { padding: 10px }
+  .results { height: auto; padding: 0 }
+
+  .restaurant { grid-template-columns: 1fr; padding-bottom: 16px; margin-bottom: 18px }
+  .food { margin: 16px 0 0; min-height: 0; padding: 22px 14px 12px }
+  .feedback:not(:empty) { margin-inline: 4vw }
+  .settings { padding-top: 24px }
+  #discover { padding-top: 20px }
+  .feedback:not(:empty) { top: 0 }
+}

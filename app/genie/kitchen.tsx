@@ -1,21 +1,26 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, ShoppingBag, SlidersHorizontal, MapPin, Plus } from "lucide-react";
 import { useState } from "react";
 import type { Command, View, Result } from "../../lib/commerce";
 import type { Filters } from "../../lib/menu";
 import { centres } from "../../lib/profile";
-import { useRequest } from "../request";
+import { Logout, useRequest } from "../request";
 
-export default function Kitchen({ initial, city }: { initial: View; city: string }) {
+export default function Kitchen({ initial, city, initialMenu }: { initialMenu: Result["menu"]; initial: View; city: string }) {
   const [view, setView] = useState(initial);
-  const [menu, setMenu] = useState<Result["menu"]>();
+  const [menu, setMenu] = useState(initialMenu);
+  const [search, setSearch] = useState(0);
   const { send, pending, message, setMessage } = useRequest();
   const { cart, items, orders, pending: preview } = view;
   const { version, rules } = cart;
   async function run(input: Command) {
     const result: Result | undefined = await send("commerce", input);
     if (!result) return;
-    if (result.menu) return setMenu(result.menu);
+    if (result.menu) {
+      setSearch(n => n + 1);
+      return setMenu(result.menu);
+    }
     const fresh = await send("commerce", { action: "view" });
     if (!fresh) return;
     setView(fresh);
@@ -40,9 +45,13 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
       <div className="feedback" role="status">
         {message}
       </div>
-      <fieldset disabled={pending} className="workspace kitchen">
-        <section className="panel">
-          <h2>Find a dish</h2>
+      <fieldset disabled={pending} className="kitchen">
+        <section id="discover">
+          <div className="heading">
+            <h2>Discover</h2>
+            <span><MapPin size={16} aria-hidden/>Delivery to {city}</span>
+            <a href="#cart"><ShoppingBag size={18} aria-hidden/>View cart ({items.reduce((n, i) => n + i.quantity, 0)})</a>
+          </div>
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -62,104 +71,74 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
               run({ action: "search", filters });
             }}
           >
-            <label>
-              Dish name or ID
-              <input name="text" placeholder="Try Masala Dosa" />
-            </label>
-            <div className="filters">
-              <label>
-                City
-                <select name="city" defaultValue={city}>
-                  {Object.keys(centres).map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Cuisine
-                <input name="cuisine" placeholder="Any cuisine" />
-              </label>
-              <label>
-                Diet
-                <select name="veg">
-                  <option value="">All dishes</option>
-                  <option value="yes">Veg</option>
-                  <option value="no">Egg or meat</option>
-                </select>
-              </label>
-              <label>
-                Availability
-                <select name="open">
-                  <option value="">All places</option>
-                  <option value="yes">Open now</option>
-                </select>
-              </label>
+            <div className="search">
+              <input aria-label="Dish name or ID" name="text" placeholder="Search by dish name or ID" />
+              <button>Search menu</button>
             </div>
             <details>
-              <summary>Spice, price, rating & delivery</summary>
+              <summary><SlidersHorizontal size={16} aria-hidden/> Filters</summary>
               <div className="filters">
                 <label>
-                  Min spice
-                  <input name="minSpice" type="number" min="0" max="5" />
+                  City
+                  <select name="city" defaultValue={city}>
+                    {Object.keys(centres).map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>
                 </label>
                 <label>
-                  Max spice
-                  <input name="maxSpice" type="number" min="0" max="5" />
+                  Cuisine
+                  <input name="cuisine" placeholder="Any cuisine" />
                 </label>
                 <label>
-                  Max price (₹)
-                  <input name="maxPrice" type="number" min="0" />
+                  Diet
+                  <select name="veg">
+                    <option value="">All dishes</option>
+                    <option value="yes">Veg</option>
+                    <option value="no">Egg or meat</option>
+                  </select>
                 </label>
                 <label>
-                  Min dish rating
-                  <input name="minRating" type="number" min="0" max="5" step=".1" />
-                </label>
-                <label>
-                  Max ETA (min)
-                  <input name="maxEta" type="number" min="0" />
+                  Availability
+                  <select name="open">
+                    <option value="">All places</option>
+                    <option value="yes">Open now</option>
+                  </select>
                 </label>
               </div>
+              <strong>Spice, price, rating & delivery</strong>
+                <div className="filters">
+                  <label>
+                    Min spice
+                    <input name="minSpice" type="number" min="0" max="5" />
+                  </label>
+                  <label>
+                    Max spice
+                    <input name="maxSpice" type="number" min="0" max="5" />
+                  </label>
+                  <label>
+                    Max price (₹)
+                    <input name="maxPrice" type="number" min="0" />
+                  </label>
+                  <label>
+                    Min dish rating
+                    <input name="minRating" type="number" min="0" max="5" step=".1" />
+                  </label>
+                  <label>
+                    Max ETA (min)
+                    <input name="maxEta" type="number" min="0" />
+                  </label>
+                </div>
             </details>
-            <div className="actions">
-              <button>Search menu</button>
-              <a href="#cart">View cart ({items.length})</a>
-            </div>
           </form>
           {menu?.length === 0 && <p>No dishes match. Try fewer filters.</p>}
-          <div className="results">
-            {menu?.map(({ id, items: matches }) => {
-              const r = matches[0];
-              return (
-                <article key={id}>
-                  <h3>
-                    {r.restaurant} · ★ {r.stars}
-                  </h3>
-                  {r.city} · {r.cuisine} · {r.is_open ? "Open" : "Closed"}
-                  {matches.map((d) => (
-                    <div className="dish" key={d.id}>
-                      <strong>
-                        {d.name} · ₹{d.price}
-                      </strong>
-                      <div>
-                        {d.id} · {d.veg_type} {d.jain_friendly && "· Jain"} · Spice {d.spice_level} · ★{" "}
-                        {d.rating} · {Math.ceil(d.eta)} min
-                      </div>
-                      {d.allergens.length > 0 && <div>Contains {d.allergens.join(", ")}</div>}
-                      <button
-                        disabled={!d.is_open}
-                        onClick={() => edit(d.id, 1 + (items.find((i) => i.id === d.id)?.quantity ?? 0))}
-                      >
-                        Add {d.id}
-                      </button>
-                    </div>
-                  ))}
-                </article>
-              );
-            })}
+          <div key={search} className="results" aria-label="Restaurants" role="region" tabIndex={0}>
+            {menu?.map(group => <Restaurant key={group.id} group={group}
+              add={id => edit(id, 1 + (items.find(i => i.id === id)?.quantity ?? 0))} />)}
           </div>
         </section>
         <section className="panel cart" aria-labelledby="cart">
-          <h2 id="cart">Your cart</h2>
+          <div className="heading" id="cart"><h2>Your cart</h2><a href="#discover">Back to menu</a></div>
           {!items.length ? <p>Your cart is empty.</p> : <strong>{items[0].restaurant}</strong>}
           {items.map((d) => (
             <form
@@ -276,7 +255,7 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
               </div>
             </form>
           )}
-          {orders.length > 0 && <h3>Recent orders</h3>}
+          {orders.length > 0 && <h3 id="orders">Recent orders</h3>}
           {orders.map((o) => (
             <div key={o.id} className="dish">
               <strong>{o.status}</strong>
@@ -296,6 +275,44 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
           ))}
         </section>
       </fieldset>
+      <footer><Logout /></footer>
     </>
   );
+}
+
+type Group = NonNullable<Result["menu"]>[number];
+
+function Restaurant({ group, add }: { group: Group; add: (id: string) => void }) {
+  const [start, setStart] = useState(0);
+  const r = group.items[0];
+  const count = group.items.length;
+  return <article className="restaurant">
+    <div className="venue">
+      <small className={r.is_open ? "open" : ""}>{r.is_open ? "Open" : "Closed"} · ★ {r.stars}</small>
+      <h3>{r.restaurant}</h3>
+      <p>{r.cuisine} · {r.city}</p>
+      {count > 3 && <div className="pager">
+        <button aria-label={"Previous dishes at " + r.restaurant} disabled={!start}
+          onClick={() => setStart(start - 3)}><ChevronLeft size={16}/></button>
+        <small>{start / 3 + 1} / {Math.ceil(count / 3)}</small>
+        <button aria-label={"More dishes at " + r.restaurant} disabled={start + 3 >= count}
+          onClick={() => setStart(start + 3)}><ChevronRight size={16}/></button>
+      </div>}
+    </div>
+    {group.items.slice(start, start + 3).map(d =>
+      <div className="food" key={d.id}>
+        <span className={"diet " + d.veg_type}>{d.veg_type}{d.jain_friendly && " · Jain"}</span>
+        <strong>{d.name}</strong>
+        <small>★ {d.rating} · {Math.ceil(d.eta)} min · Spice {d.spice_level}</small>
+        {d.allergens.length > 0 && <small>Contains {d.allergens.join(", ")}</small>}
+        <div className="cost">
+          <b>₹{d.price}</b>
+          <button disabled={!d.is_open} aria-label={"Add " + d.id} title={"Add " + d.name} onClick={() => add(d.id)}>
+            <Plus size={15} aria-hidden/> Add
+          </button>
+        </div>
+        <small className="identifier">{d.id}</small>
+      </div>
+    )}
+  </article>;
 }

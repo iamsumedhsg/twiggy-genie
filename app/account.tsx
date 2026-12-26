@@ -1,10 +1,11 @@
 "use client";
+import { Soup } from "lucide-react";
 import Link from "next/link";
 import { useRequest } from "./request";
 
 export function Account({ signup }: { signup: boolean }) {
   const { send, pending, message } = useRequest();
-  return <div className="account"><h1>{signup ? "Create an account" : "Welcome back"}</h1>
+  return <div className="account"><div className="wordmark"><Soup/>Twiggy Genie</div><h1>{signup ? "Create an account" : "Welcome back"}</h1>
     <section className="panel">
       <h2>{signup ? "Sign up" : "Log in"}</h2>
       <form method="post" onSubmit={event => {

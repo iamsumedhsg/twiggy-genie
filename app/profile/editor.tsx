@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { centres, diets, restrictions, type Profile } from "../../lib/profile";
 import { useRequest } from "../request";
 
-export default function Editor({ profile }: { profile?: Profile }) {
+export default function Editor({ profile, email }: { profile?: Profile; email: string }) {
   const { send, pending, message } = useRequest();
   const [city, setCity] = useState(profile?.city ?? "Bengaluru");
   const [address, setAddress] = useState(profile?.address ?? "");
@@ -12,7 +12,12 @@ export default function Editor({ profile }: { profile?: Profile }) {
   const allergens = names.split(",").map(item => item.trim()).filter(Boolean);
   const tracked = restrictions(allergens);
   return <>
-    <section className="panel"><h2>Delivery details</h2>
+    <section className="panel preferences">
+      <div className="identity">
+        <span aria-hidden>{email.slice(0, 1).toUpperCase()}</span>
+        <div><h2>Your profile</h2>{email}</div>
+      </div>
+      <h3>Delivery details</h3>
       <form method="post" onSubmit={event => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -32,7 +37,7 @@ export default function Editor({ profile }: { profile?: Profile }) {
             <label>Longitude<input required type="number" name="lng" min={-180} max={180} step="any" defaultValue={profile?.address ? profile.lng : ""} /></label>
             <label><input type="checkbox" required checked={confirmed} onChange={event => confirm(event.target.checked)} /> I confirm these coordinates match my address.</label>
           </div> : <p>Using {city} city centre ({centres[city].join(", ")}).</p>}
-          <h2>Food preferences</h2>
+          <h3>Food preferences</h3>
           <label>Diet<select name="diet" required defaultValue={profile?.diet ?? ""}>
             <option disabled value="">Choose a diet</option>
             {diets.map(diet => <option key={diet}>{diet}</option>)}</select></label>
@@ -45,16 +50,17 @@ export default function Editor({ profile }: { profile?: Profile }) {
         </fieldset>
       </form>
     </section>
-    {profile && <TokenPanel />}
+
   </>;
 }
 
-function TokenPanel() {
+export function TokenPanel() {
   const [endpoint, setEndpoint] = useState("/mcp");
   useEffect(() => setEndpoint(location.origin + "/mcp"), []);
   const [token, setToken] = useState("");
   const { send, pending, message, setMessage } = useRequest();
-  return <section className="panel"><h2>Personal MCP token</h2>
+  return <section className="panel developer"><h2>Developer options</h2>
+    <h3>Personal MCP token</h3>
     <p>Connect a trusted client using Streamable HTTP and bearer authentication.</p>
     <label>Server URL<input readOnly value={endpoint} onFocus={e => e.target.select()} /></label>
     <p>Clients can edit your cart and place orders. Refresh Genie to see their changes.</p>
