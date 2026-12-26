@@ -51,6 +51,13 @@ export async function routeChat(message: string, previous: State, history: Excha
   const { GROQ_API_KEY: key, GROQ_BASE_URL: base, GROQ_MODEL: model } = process.env;
   const language = previous.language ?? "English";
   if (needsSafetyReview(message)) return {intent: "shopping", language, resolution: "normal"} as const;
+  // These standalone forms differ by invitation vs. appetite. Keep qualifiers,
+  // negations and mixed requests on the contextual path.
+  const utterance = message.trim().replace(/\s+/g, " ");
+  if (/^(?:toh? )?kuch (?:chatpata|teekha|tikha|meetha|garam|thanda) ho ja(?:ye|aye|e)[.!?]*$/i.test(utterance))
+    return {intent: "shopping", language: "Hinglish", resolution: "search"} as const;
+  if (/^(?:mujhe )?kuch (?:chatpata|teekha|tikha|meetha|garam|thanda) (?:khaane|khane|peene|pine) ka mann? hai[.!]*$/i.test(utterance))
+    return {intent: "food", language: "Hinglish", resolution: "normal"} as const;
   try {
     if (!key || !base || !model) throw Error("Missing classifier configuration");
     const context = {

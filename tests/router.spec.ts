@@ -1,5 +1,5 @@
 ﻿import { expect, test } from "@playwright/test";
-import { needsSafetyReview, parseDecision } from "../lib/agents/router";
+import { needsSafetyReview, parseDecision, routeChat } from "../lib/agents/router";
 import { decode } from "../lib/agents/protocol";
 import { namedQuantity, resolveAnswer, socialStream } from "../lib/agents/dialogue";
 import { readState } from "../lib/agents/state";
@@ -17,6 +17,15 @@ test("the classifier can only return one of four intents and a language", () => 
   expect(() => parseDecision(result({...valid, confirmation: "yes"}))).toThrow();
   expect(() => parseDecision(result(valid, {tool_calls: [{}]}))).toThrow();
   expect(() => parseDecision({choices: []})).toThrow();
+});
+
+test("standalone Hinglish invitations search while cravings stay conversational", async () => {
+  const route = (message: string) => routeChat(message, readState(null), [], AbortSignal.abort());
+  for (const input of ["toh kuch chatpata ho jaye", "Kuch meetha ho jaaye?"])
+    expect(await route(input)).toEqual({intent: "shopping", language: "Hinglish", resolution: "search"});
+  for (const input of ["kuch garam khaane ka mann hai", "kuch thanda peene ka man hai"])
+    expect(await route(input)).toEqual({intent: "food", language: "Hinglish", resolution: "normal"});
+  expect(await route("kuch chatpata ho jaye but no peanuts")).toMatchObject({resolution: "normal", intent: "shopping"});
 });
 
 test("affirmatives only accept the current search offer and cannot imply checkout", () => {
