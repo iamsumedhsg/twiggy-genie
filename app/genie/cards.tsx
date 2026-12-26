@@ -72,13 +72,13 @@ export function LiveCart({ cart, limit, offline }: { cart: View; limit?: string;
           <span>{item.quantity} × {item.name}</span><b>₹{item.quantity * item.price}</b>
         </div>)}
         {order && <small>{order.status} · Order ID {order.id}</small>}
+        {limit && <span>Order limit {limit}</span>}
+        {minutes != null && <span>Within {minutes} min</span>}
         <a href="/discover#cart">Edit cart</a>
       </div>
     </details>
-    {(limit || minutes || allergens.length > 0 || diets.length > 0) && <div className="limits">
-      {limit && <span>Order limit {limit}</span>}
-      {minutes != null && <span>Within {minutes} min</span>}
-      {(!!allergens.length || !!diets.length) && <a href="/profile?review=limits">Save dietary preferences</a>}
+    {(allergens.length > 0 || diets.length > 0) && <div className="limits">
+      <a href="/profile?review=limits">Save dietary preferences</a>
     </div>}
   </aside>;
 }

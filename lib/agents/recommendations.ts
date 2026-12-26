@@ -35,6 +35,7 @@ export function shortlist(candidates: Dish[], memory: Memory) {
     if (seen.has(name)) return false;
     const matches = memory.cravings.every(preference => {
       switch (preference) {
+        case "drink": return /\b(tea|chai|coffee|juice|lassi|milkshake|soda|sharbat|smoothie|lemonade|drink)\b/i.test(name);
         case "warm": return !cold.has(name) && !ambient.has(name);
         case "cold": return cold.has(name);
         case "light": return light.has(name);

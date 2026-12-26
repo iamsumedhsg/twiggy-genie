@@ -16,16 +16,21 @@ const chunk = z.object({
   })).max(1),
 });
 
+// Both conversational providers see the same limited, read-only cart snapshot.
+export async function conversationContext(owner: string, history: Exchange[]) {
+  const { items, total } = await commerce(database(), owner, { action: "view" });
+  if (!items) throw Error("Missing cart");
+  return { history: dialogue(history), cart: {
+    items: items.slice(0, 20).map(({ id, name, quantity }) => ({ id, name, quantity })), total,
+  }};
+}
+
 // No MCP client, tool declarations, action parser, or writable state here.
 export async function casualReply(owner: string, message: string, history: Exchange[], language: "English" | "Hinglish", signal: AbortSignal,
   emit: (part: string) => void) {
   const { GROQ_API_KEY: key, GROQ_BASE_URL: base, GROQ_MODEL: model } = process.env;
   if (!key || !base || !model) throw Error("Missing casual chat configuration");
-  const { items, total } = await commerce(database(), owner, { action: "view" });
-  if (!items) throw Error("Missing cart");
-  const context = { history: dialogue(history), cart: {
-    items: items.map(({ id, name, quantity }) => ({ id, name, quantity })), total,
-  }};
+  const context = await conversationContext(owner, history);
   const response = await fetch(base.replace(/\/+$/, "") + "/chat/completions", {
     method: "POST", redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },

@@ -37,7 +37,7 @@ export function amounts(message: string) {
   }
   return { totals, each };
 }
-function safety(message: string) {
+export function safety(message: string) {
   const found = new Set<string>();
   let unsupported = false;
   const add = (word: string) => {

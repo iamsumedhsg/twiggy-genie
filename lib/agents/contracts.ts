@@ -33,7 +33,7 @@ export const searchFiltersV1 = z.strictObject(
   },
 );
 const label = z.string().trim().min(1).max(100).nullable();
-export const cravings = z.array(z.enum(["warm", "cold", "light", "sweet", "filling", "spicy", "tangy"])).max(7);
+export const cravings = z.array(z.enum(["warm", "cold", "light", "sweet", "filling", "spicy", "tangy", "drink"])).max(8);
 export const actionV1 = z.strictObject({
   cravings,
   another: z.boolean(),

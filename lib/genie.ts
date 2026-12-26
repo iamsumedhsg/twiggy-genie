@@ -42,8 +42,8 @@ type Results = {
 const parseCount = (count: string) =>
   Number(count) ||
   ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].indexOf(count);
-const yes = /^(yes|haan|ha|ji haan|yes please|confirm|yes confirm|haan ji)[.! ]*$/i;
-const no = /^(no|nope|nahi|cancel|rehne do|decline)(,? rehne do)?[.! ]*$/i;
+export const yes = /^(yes|haan|ha|ji haan|yes please|confirm|yes confirm|haan ji)[.! ]*$/i;
+export const no = /^(no|nope|nahi|cancel|rehne do|decline)(,? rehne do)?[.! ]*$/i;
 
 // The seed is a vocabulary and routing hint only. Eligible search hides
 // restricted dishes, so verify the ID and labels against the live menu.
@@ -129,7 +129,8 @@ export async function respond(
     if (state.draft?.stage === "preview") state.draft = { ...state.draft, stage: "cart" };
     if (previous.price && cap(previous.price) === cart.rules.spend) state.price = previous.price;
     const pending = previous.pending;
-    if (yes.test(message)) {
+    const searchOnly = !pending && previous.offeredSearch && yes.test(message);
+    if (yes.test(message) && !searchOnly) {
       if (
         !pending ||
         shown !== (pending.challenge ?? pending.confirmation) ||
@@ -196,6 +197,8 @@ export async function respond(
       {
         history: dialogue(history),
         language: state.language,
+        offeredSearch: previous.offeredSearch,
+        drink: previous.drink,
         recommendation: previous.recommendation,
         receipt: {
           request: draft && { ...draft, destination: draft.destination ? "requested" : undefined },
@@ -272,8 +275,9 @@ export async function respond(
         delete state.question;
     }
     const limit = state.price ? display(state.price) : "₹" + cart.rules.spend;
-    if (cart.rules.spend) save += "\n" + (hi ? "Kharch ki limit " : "Order limit ") + limit;
-    if (cart.rules.minutes) save += " · " + cart.rules.minutes + " min";
+    if (limits.spend && limits.spend !== oldSpend) save += "\n" + (hi ? "Kharch ki limit " : "Order limit ") + limit;
+    if (perItem) save += "\n" + (hi ? "Har item " : "Per item ") + "≤ ₹" + perItem;
+    if (limits.minutes) save += "\n" + cart.rules.minutes + " min";
     if (failed) {
       await tool("view_cart");
       return (
@@ -330,10 +334,12 @@ export async function respond(
       /\b(preview|checkout|review|order|place|mangwao|mangao)\b/i.test(message) &&
       !/[?]|\b(not|no|mat|don['’]t)\b/i.test(message);
     const openSpicy = /\b(?:something|anything) spicy\b/i.test(message);
-    if (a.another || (a.cravings.length && a.action === "clarify")) {
+    if (searchOnly || a.another || (a.cravings.length && a.action === "clarify")) {
       a.action = "suggest";
       a.requestPreview = false;
     }
+    if (previous.drink && a.action === "suggest" && (!a.filters.text || !message.toLowerCase().includes(a.filters.text.toLowerCase())) && !a.cravings.includes("drink"))
+      a.cravings.push("drink");
     const milder = /\b(?:swap|replace)\b.*\b(?:less spicy|milder)\b/i.test(message);
     if (/^(?:suggest |find |get me )?(?:something|anything)(?: nice| good| tasty)?[.!? ]*$/i.test(message))
       return "What dish or cuisine would you like?" + save;
@@ -729,6 +735,9 @@ export async function respond(
           present(menuCard([dish], question + save, true));
           return question + "\n" + describe(dish) + save;
         }
+        if (memory.cravings.includes("drink"))
+          return (hi ? "Koi matching drink nahi mili. Khaane mein kya pasand hai?"
+            : "I couldn't find a matching drink. What kind of food would you like instead?") + save;
         if (memory.cravings.length || memory.rejected.length)
           return (hi ? "In limits mein aur koi match nahi mila. Kuch alag try karein?"
             : "No other match fits those preferences. What else are you in the mood for?") + save;

@@ -2,8 +2,9 @@ import { z } from "zod";
 import type { ChatCard } from "../../../lib/agents/cards";
 import { database } from "../../../lib/db";
 import { currentSession, json } from "../../../lib/session";
-import { respond } from "../../../lib/genie";
-import { languageFor, routeChat } from "../../../lib/agents/router";
+import { no, respond, yes } from "../../../lib/genie";
+import { converse } from "../../../lib/intent";
+import { routeChat } from "../../../lib/agents/router";
 import { casualReply } from "../../../lib/agents/casual";
 import { readState, type State } from "../../../lib/agents/state";
 import { Refusal } from "../../../lib/commerce";
@@ -87,7 +88,7 @@ export async function POST(req: Request) {
       };
       const steps: string[] = [];
       const state: State = {
-        language: languageFor(message, claim.previous.language),
+        language: claim.previous.language,
         recommendation: claim.previous.recommendation,
         roles: claim.previous.roles,
         question: claim.previous.question,
@@ -99,7 +100,12 @@ export async function POST(req: Request) {
       let card: ChatCard | undefined;
       let streamed = false;
       try {
-        if (routeChat(message, claim.previous) === "groq") {
+        const decision = yes.test(message) || no.test(message)
+          ? { intent: "shopping" as const, language: claim.previous.language ?? "English" }
+          : await routeChat(message, claim.previous, claim.history, signal);
+        state.language = decision.language;
+        state.intent = decision.intent;
+        if (decision.intent !== "shopping") {
           // Keep the same selection and constraints across small talk. Never
           // carry checkout consent or a suggested address into a later turn.
           state.price = claim.previous.price;
@@ -109,10 +115,17 @@ export async function POST(req: Request) {
             delete state.draft.suggestedCentre;
             if (state.draft.stage === "preview") state.draft.stage = "cart";
           }
-          text = await casualReply(owner, message, claim.history, state.language!, signal, part => {
-            streamed = true;
-            send({ part });
-          });
+          if (decision.intent === "casual") {
+            text = await casualReply(owner, message, claim.history, state.language, signal, part => {
+              streamed = true;
+              send({ part });
+            });
+          } else {
+            const reply = await converse(owner, message, claim.history, decision.intent, state.language, signal);
+            state.offeredSearch = reply.offeredSearch;
+            state.drink = reply.drink && reply.offeredSearch;
+            text = reply.reply;
+          }
         } else text = await respond(
           owner,
           message,

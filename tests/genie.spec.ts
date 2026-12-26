@@ -7,6 +7,10 @@ const original = "Order something spicy under 300 that arrives in 30 minutes";
 const rainySnack = "toh kuch chatpata under 150 rupees";
 const warm = "toh kuch garam ho jaye";
 const alternate = "nhi kuch aur";
+const heat = "aaj badi garmi hai";
+const confused = "nah yeh kya hai";
+const craving = "kuch thanda peene ka mann hai";
+const acceptSearch = "haan dekh under 150";
 const rankings = new Map<string, { name: string; id: string }[]>();
 const contexts = new Map<string, {
   history: { user: string; genie: string }[];
@@ -14,6 +18,7 @@ const contexts = new Map<string, {
   receipt?: { total: number };
 }>();
 const fixtures: Record<string, Record<string, unknown>> = {
+  [acceptSearch]: {action: "suggest", hinglish: true, cravings: ["cold"]},
   [warm]: { action: "suggest", cravings: ["warm"], hinglish: true, filters: { text: "garam" } },
   [alternate]: { action: "suggest", another: true, hinglish: true },
   "Budget under 150 rupees": { action: "limits" },
@@ -62,8 +67,39 @@ const fixtures: Record<string, Record<string, unknown>> = {
 const provider = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
-  const { messages, tools, model } = JSON.parse(body);
+  const { messages, tools, model, stream } = JSON.parse(body);
   const { message, context } = JSON.parse(messages[1].content);
+  if (!stream) {
+    expect(tools).toBeUndefined();
+    expect(JSON.parse(body).tool_choice).toBeUndefined();
+    const json = (value: object) => res.end(JSON.stringify({
+      choices: [{finish_reason: "stop", message: {content: JSON.stringify(value)}}],
+    }));
+    if (req.url === "/groq/chat/completions") {
+      expect(model).toBe("casual-fixture");
+      if (message === "classifier unavailable") {
+        res.writeHead(503).end();
+        return;
+      }
+      const social = ["hello", heat, "aaj bohot thand hai", "baaris ho rahi hai",
+        "Hey Genie, how are you?", "thanks!", "bye", "Tell me a joke"];
+      const intent = social.includes(message) ? "casual" : message === craving ? "food" :
+        [confused, "Aur batao", "maybe later"].includes(message) ? "ambiguous" : "shopping";
+      const language = [heat, craving, confused, "Aur batao", "aaj bohot thand hai", "baaris ho rahi hai",
+        "Haan, 600 tak theek hai", warm, alternate, acceptSearch, rainySnack].includes(message) ? "Hinglish" : "English";
+      if (message === acceptSearch) expect(context.offeredSearch).toBe(true);
+      json({intent, language});
+      return;
+    }
+    expect(req.url).toBe("/v1/chat/completions");
+    expect(model).toBe("fixture");
+    expect(["food", "ambiguous"]).toContain(context.intent);
+    contexts.set(message, context);
+    const reply = message === craving ? "Kuch thanda dekhu?" : message === "Aur batao"
+      ? "Kaunsi dish chahiye?" : message === confused ? "Kis cheez ki baat kar rahe ho?" : "Which dish do you mean?";
+    json({reply, drink: message === craving, offeredSearch: message === craving});
+    return;
+  }
   if (context) contexts.set(message, context);
   if (req.url === "/groq/chat/completions") {
     if (message === "aaj bohot thand hai") expect(messages[0].content).toContain("Roman Hindi");
@@ -176,6 +212,26 @@ async function startDosaTest(page: Page) {
     ).json();
   return { send, view, login };
 }
+
+test("heat, food discussion and confusion do not start shopping", async ({page}) => {
+  const {send, view} = await startDosaTest(page);
+  await send("hello", "Hi from Groq!");
+  await send(heat, "Hi from Groq!");
+  await send(confused, "Kis cheez");
+  await send("classifier unavailable", "Which dish");
+  await send(craving, "Kuch thanda dekhu?");
+  await expect(page.locator(".thread details, .result-card")).toHaveCount(0);
+  await expect(page.getByRole("button", {name: "Add to cart"})).toHaveCount(0);
+  const before = await view();
+  await page.reload();
+  await send(acceptSearch, "matching drink nahi mili");
+  await expect(page.locator(".menu-result")).toHaveCount(0);
+  await expect(page.locator(".thread article").last().locator("details")).toContainText("search_restaurants");
+  await send(confused, "Kis cheez");
+  await expect(page.locator(".thread article").last().locator("details, .result-card")).toHaveCount(0);
+  await expect(page.getByRole("button", {name: "Add to cart"})).toHaveCount(0);
+  expect(await view()).toMatchObject({cart:{version:before.cart.version+1, rules:{spend:149}},items:[],orders:[]});
+});
 
 test("rain small talk followed by a strict-budget Hinglish snack suggestion", async ({ page }) => {
   const { send, view } = await startDosaTest(page);
@@ -349,7 +405,7 @@ for (const width of [390, 1440])
     await expect(page.locator(".cart").getByText(/Order ID /)).toHaveCount(1);
     await expect(page.locator(".review")).toHaveCount(0);
     await send("No soy", "Restrictions applied");
-    await send("Show snacks under ₹150 each", "Order limit");
+    await send("Show snacks under ₹150 each", "Per item");
     expect((await view()).cart.rules.spend).toBe(2200);
     await send("Add D2114 under 290", "interrupted");
     await send("Add D2114 within 28 minutes", "interrupted");
@@ -382,7 +438,8 @@ for (const width of [390, 1440]) {
     expect(contexts.get("Make it two")?.receipt?.total).toBe(272);
     expect(contexts.get("Make it two")?.history.at(-1)?.user).toBe("thanks!");
     await send("Aur batao", "Kaunsi dish chahiye?");
-    expect(contexts.get("Aur batao")?.receipt?.total).toBe(544);
+    expect(contexts.get("Aur batao")?.cart?.total).toBe(544);
+    await expect(page.locator(".thread article").last().locator("details")).toHaveCount(0);
     await send("maybe later", "Which dish");
     await send("Preview my cart", "Reply yes");
     await expect(page.locator(".preview-result")).toContainText("₹544");
