@@ -4,12 +4,14 @@ import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 
 const original = "Order something spicy under 300 that arrives in 30 minutes";
+const rainySnack = "toh kuch chatpata under 150 rupees";
 const contexts = new Map<string, {
   history: { user: string; genie: string }[];
   cart?: { total: number };
   receipt?: { total: number };
 }>();
 const fixtures: Record<string, Record<string, unknown>> = {
+  [rainySnack]: { action: "suggest", hinglish: true, filters: { minSpice: 4, maxPrice: 150 } },
   "Cancel it": { action: "cancel" },
   "Aur batao": { action: "clarify" },
   "maybe later": { action: "clarify" },
@@ -85,7 +87,8 @@ const provider = createServer(async (req, res) => {
   const f = fixtures[message];
   const args = extract
     ? {
-        spend: { value: null, comparison: null, evidence: null },
+        spend: message === rainySnack ? { value: 150, comparison: "lt", evidence: "under 150 rupees" }
+          : { value: null, comparison: null, evidence: null },
         minutes:
           message === original ? { value: 30, evidence: "30 minutes" } : { value: null, evidence: null },
         allergens: [],
@@ -116,6 +119,12 @@ const provider = createServer(async (req, res) => {
       }) +
       "\n\n",
   );
+  if (message === rainySnack) {
+    res.write("data: " + JSON.stringify({
+      choices: [{ index: 0, finish_reason: "tool_calls", delta: { content: "", role: "assistant" } }],
+      usage: { prompt_tokens: 1300, completion_tokens: 350 },
+    }) + "\n\n");
+  }
   res.end("data: [DONE]\n\n");
 });
 test.beforeAll(async () => {
@@ -151,6 +160,20 @@ async function startDosaTest(page: Page) {
     ).json();
   return { send, view, login };
 }
+
+test("rain small talk followed by a strict-budget Hinglish snack suggestion", async ({ page }) => {
+  const { send, view } = await startDosaTest(page);
+  await send("hello", "Hi from Groq!");
+  await send("baaris ho rahi hai", "Hi from Groq!");
+  await expect(page.locator(".thread details")).toHaveCount(0);
+  await send(rainySnack, "Yeh kaisa rahega?");
+  expect(contexts.get(rainySnack)?.history.at(-1)?.user).toBe("baaris ho rahi hai");
+  const card = page.locator(".menu-result");
+  await expect(card).toContainText("under ₹150");
+  await expect(card).toContainText(/Spice [45]\/5/);
+  expect(Number((await card.locator("strong").innerText()).slice(1))).toBeLessThan(150);
+  expect(await view()).toMatchObject({ cart: { rules: { spend: 149 } }, items: [], orders: [] });
+});
 
 for (const width of [390, 1440])
   test("Genie consent and recovery " + width, async ({ page }) => {

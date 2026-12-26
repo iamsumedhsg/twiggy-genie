@@ -63,8 +63,16 @@ export async function decode(role: Role, res: Response) {
         const choice = event.choices[0];
         if (!choice) continue;
         const d = choice.delta;
-        if (finished || choice.index !== 0 || d.refusal || d.content || d.function_call)
+        if (choice.index !== 0 || d.refusal || d.content || d.function_call)
           throw Error("unexpected response");
+        // Muse may repeat the finish marker on its usage chunk. Only accept
+        // an empty marker, never another call or more argument fragments.
+        if (finished) {
+          if (choice.finish_reason !== "tool_calls" || d.tool_calls != null ||
+              Object.keys(d).some(key => key !== "content" && key !== "role"))
+            throw Error("unexpected response");
+          continue;
+        }
         for (const call of d.tool_calls ?? []) {
           if (call.index !== 0 || (started && call.id) || (call.type && call.type !== "function"))
             throw Error("multiple calls");

@@ -233,7 +233,7 @@ export async function respond(
       problem,
       perItem,
     } = reconcile(message, cart.rules, result.extraction, failed);
-    const hi = /\b(haan|tak|theek|liye|chahiye|nahi|mein|karo)\b/i.test(message) || !!a?.hinglish;
+    const hi = /\b(haan|tak|theek|liye|chahiye|nahi|mein|karo|chatpata|kuch)\b/i.test(message) || !!a?.hinglish;
     const choose = hi ? "Kaunsi dish chahiye?" : "Which dish do you mean?";
     if (question && state.question !== "diet") state.question = question;
     let save = "";
@@ -325,7 +325,8 @@ export async function respond(
     const review =
       /\b(preview|checkout|review|order|place|mangwao|mangao)\b/i.test(message) &&
       !/[?]|\b(not|no|mat|don['’]t)\b/i.test(message);
-    const openSpicy = /\b(?:something|anything) spicy\b/i.test(message);
+    const chatpata = /\bkuch (?:chatpata|teekha|tikha)\b/i.test(message);
+    const openSpicy = chatpata || /\b(?:something|anything) spicy\b/i.test(message);
     const milder = /\b(?:swap|replace)\b.*\b(?:less spicy|milder)\b/i.test(message);
     if (/^(?:suggest |find |get me )?(?:something|anything)(?: nice| good| tasty)?[.!? ]*$/i.test(message))
       return "What dish or cuisine would you like?" + save;
@@ -452,7 +453,8 @@ export async function respond(
     if (openSpicy) {
       proposed.minSpice = 4;
       delete proposed.maxSpice;
-      if (!explicit(proposed.text) || /^(something )?spicy$/i.test(proposed.text!)) delete proposed.text;
+      if (!explicit(proposed.text) || /^(?:(?:something )?spicy|(?:kuch )?(?:chatpata|teekha|tikha))$/i.test(proposed.text!))
+        delete proposed.text;
     }
     if (milder && !explicit(a.source) && cart.items.length === 1) a.source = null;
     // "Make it two" can describe an addition when the selected suggestion
@@ -736,7 +738,7 @@ export async function respond(
       id = dish.id;
       state.selected = [id];
       if (action === "suggest") {
-        present(menuCard([dish], save));
+        present(menuCard([dish], (chatpata ? "Yeh kaisa rahega?" : "") + save));
         return describe(dish) + save;
       }
       if (action === "add" && candidates.length > 1 && exact.length !== 1) {

@@ -1,5 +1,23 @@
 import { expect, test } from "@playwright/test";
 import { routeChat } from "../lib/agents/router";
+import { decode } from "../lib/agents/protocol";
+
+test("weather comments stay social unless mixed with a request", () => {
+  for (const message of ["baaris ho rahi hai", "Baarish ho rahi hai!", "it's raining", "आज बारिश हो रही है"])
+    expect(routeChat(message, {})).toBe("groq");
+  for (const message of ["baarish ho rahi hai, pakode chahiye", "it's raining, track it", "kuch chatpata"])
+    expect(routeChat(message, {})).toBe("muse");
+});
+
+test("a repeated finish cannot append content or another tool call", async () => {
+  for (const delta of [{content: "yes"}, {tool_calls: [{index: 0, function: {arguments: "{}"}}]}]) {
+    const event = (delta: object) => "data: " + JSON.stringify({
+      choices: [{ index: 0, finish_reason: "tool_calls", delta }],
+    }) + "\n\n";
+    const stream = new Response(event({}) + event(delta) + "data: [DONE]\n\n");
+    await expect(decode("plan_action_v1", stream)).rejects.toThrow("unexpected response");
+  }
+});
 
 test("only clear social turns go to Groq during commerce", () => {
   for (const message of ["Hello, Genie!", "नमस्ते", "How about a joke?", "Thanks!", "Let's talk"]) {
