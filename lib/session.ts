@@ -20,11 +20,16 @@ export async function authenticate(email: string, password: string) {
   if (user && timingSafeEqual(Buffer.from(check), Buffer.from(user.verifier))) return user.id as string;
 }
 
-export async function currentUser(): Promise<string | undefined> {
+export async function currentSession() {
   const value = (await cookies()).get("twiggy")?.value;
   if (!value) return;
-  const [row] = await database()`SELECT owner FROM sessions WHERE digest = ${digest(value)} AND expires > now()`;
-  return row?.owner;
+  const login = digest(value);
+  const [row] = await database()`SELECT owner FROM sessions WHERE digest = ${login} AND expires > now()`;
+  if (row) return { owner: row.owner as string, login };
+}
+
+export async function currentUser(): Promise<string | undefined> {
+  return (await currentSession())?.owner;
 }
 
 export function json(data: object, status = 200) {

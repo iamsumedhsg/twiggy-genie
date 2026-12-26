@@ -1,15 +1,27 @@
 "use client";
 import type { Price } from "../../lib/agents/reconcile";
+import type { Draft } from "../../lib/agents/state";
 import { useState, useEffect, useRef } from "react";
 import { useVoice } from "./voice";
 
-type Turn = { price?: Price; id: string; request: string; steps: string[]; text: string; shown?: string };
+type Turn = {
+  price?: Price;
+  draft?: Draft;
+  until?: string;
+  id: string;
+  request: string;
+  steps: string[];
+  text: string;
+  shown?: string;
+};
 export default function Chat({
   refresh,
   onPrice,
+  onDraft,
   pending,
 }: {
   onPrice: (p?: Price) => void;
+  onDraft: (draft?: Draft) => void;
   refresh: () => Promise<void>;
   pending?: string;
 }) {
@@ -30,7 +42,22 @@ export default function Chat({
     const turns: Turn[] = await r.json();
     setRows(turns);
     onPrice(turns.at(-1)?.price);
+    onDraft(turns.at(-1)?.draft);
   }
+  useEffect(() => {
+    if (busy || !last?.until) return;
+    const timer = setTimeout(
+      () => {
+        if (sending.current) return;
+        setRows([]);
+        onDraft(undefined);
+        onPrice(undefined);
+        void history().catch(() => setError("Reload to recover the latest session."));
+      },
+      Math.max(0, Date.parse(last.until) - Date.now() + 250),
+    );
+    return () => clearTimeout(timer);
+  }, [busy, last?.until]);
   useEffect(() => {
     history()
       .catch(() => setError("Could not load history. Reload to retry."))
@@ -52,7 +79,8 @@ export default function Chat({
     setError("");
     const id = crypto.randomUUID();
     const turn: Turn = { id, request, steps: [], text: "" };
-    const show = () => setRows([...rows, { ...turn }]);
+    let reset = false;
+    const show = () => setRows([...(reset ? [] : rows), { ...turn }]);
     show();
     try {
       const r = await fetch("/api/genie", {
@@ -75,6 +103,10 @@ export default function Chat({
           if (event.part) turn.text += event.part;
           if (event.done) {
             turn.shown = event.shown;
+            reset = event.reset;
+            turn.draft = event.draft;
+            turn.until = event.until;
+            onDraft(turn.draft);
             onPrice(event.price);
             finished = true;
           }

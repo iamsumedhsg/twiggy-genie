@@ -82,6 +82,7 @@ async function run() {
         await tx.unsafe(await readFile(new URL("../migrations/002_accounts.sql", import.meta.url), "utf8"));
         await tx.unsafe(await readFile(new URL("../migrations/003_commerce.sql", import.meta.url), "utf8"));
         await tx.unsafe(await readFile(new URL("../migrations/004_genie.sql", import.meta.url), "utf8"));
+        await tx.unsafe(await readFile(new URL("../migrations/005_genie_session.sql", import.meta.url), "utf8"));
       } else if (command === "seed") {
         await upsert(tx, "restaurants", source.restaurants);
         await upsert(tx, "dishes", source.dishes);

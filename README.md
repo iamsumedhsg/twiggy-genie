@@ -30,11 +30,17 @@ Use Node 24 and npm 11. Run `npm ci`. Configure server-only DATABASE_URL for an 
 
 Configure the server in the ignored `.env` file using the names in `.env.example`. Existing `.env.local` values take precedence. Use a separate database for local development. Manual checkout and remote MCP work without model credentials.
 
-- Set `AICREDITS_BASE_URL` to the API root ending in `/v1`, `AICREDITS_API_KEY` to the server credential and `AICREDITS_MODEL` to the action model (initially `openai/gpt-5.4-nano`). Use `AICREDITS_EXTRACT_MODEL` for restriction extraction (initially `openai/gpt-5.4-mini`). Both must support streamed, named strict function calls. Set `AICREDITS_EXTRACT_INPUT_INR` and `AICREDITS_EXTRACT_OUTPUT_INR` to the extractor's per-million rates.
-- Set `AICREDITS_INPUT_INR` and `AICREDITS_OUTPUT_INR` to the respective rupee rates per million tokens. Set `AICREDITS_CAP_INR` to a positive cumulative rupee cap within the available credits. The shared ledger persists across deploys. Changing the cap does not reset prior usage. The app reserves based on request bytes plus framing and 768 output tokens per role in a single atomic reservation, then reconciles reported usage. Failed requests and missing usage keep the reservation. Check provider billing and rates before increasing the cap.
+- Set `AICREDITS_BASE_URL` to the API root ending in `/v1`, `AICREDITS_API_KEY` to the server credential and `AICREDITS_MODEL` to the action model (initially `openai/gpt-5.4-nano`). Use `AICREDITS_EXTRACT_MODEL` for restriction extraction (initially `openai/gpt-5.4-mini`). Both must support streamed, named strict function calls.
+- Vercel Production has no application AI quota. Every signed-in user can incur provider charges. Monitor the prepaid balance at the provider. The app allows one active turn per account and makes at most two model calls per turn. Local metered runs use `AICREDITS_CAP_INR` with the four per-million rate settings in `.env.example`. The isolated evaluation harness supplies its own ceiling and rates.
 - Restart Next after editing local settings. Configure the same variables in Vercel Production before deployment. Run the database migration before starting this version.
 
 Open `/genie` and ask for a spicy dish within a budget. Genie runs the two classifiers concurrently once per interpreted turn. Standalone consent stays on the server. The server executes up to twelve calls using the authenticated account and the same MCP server as external clients. Tool activity streams as it happens. Replies use structured results. Review the address, items, warnings and total before saying yes. A second yes is required above ₹2,000. Choose **Save dietary preferences** to review new restrictions before saving them to your profile.
+
+### Session receipt
+
+With a vegetarian Bengaluru profile and an empty cart, try “Place an order for dal makhni under 300 and deliver to Whitefield”. If Whitefield differs from your saved address, use **Update delivery in Profile**, confirm the coordinates and say “continue”. When Genie lists matches, reply “second one” or use a listed dish ID. A specific request such as “Order D1807 under 300 and deliver to Whitefield” can reach preview in one turn. Say “No” to keep the cart without placing the order.
+
+The draft separates requests from the real cart. The planner sees the latest message, up to four preceding user and Genie exchanges and the structured receipt. The current message alone goes to the restriction extractor. Chat expires after 30 minutes without a message or on logout. The cart, existing restrictions and orders belong to the account and survive a new login.
 
 ## Browser voice
 

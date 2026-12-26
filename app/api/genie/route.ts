@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { database } from "../../../lib/db";
-import { currentUser, json } from "../../../lib/session";
+import { currentSession, json } from "../../../lib/session";
 import { respond } from "../../../lib/genie";
 import { readState, type State } from "../../../lib/agents/state";
 import { Refusal } from "../../../lib/commerce";
@@ -19,15 +19,19 @@ const input = z.strictObject({
 const recovery = "Genie was interrupted. Check your cart and recent orders before retrying.";
 
 export async function GET() {
-  const owner = await currentUser();
-  if (!owner) return json({}, 401);
-  const rows =
-    await database()`SELECT id,request,response,state,started < now()-interval '65 seconds' AS expired
-    FROM genie_turns WHERE owner=${owner} ORDER BY seq DESC LIMIT 30`;
+  const session = await currentSession();
+  if (!session) return json({}, 401);
+  const { owner, login } = session;
+  const rows = await database()`SELECT id,request,response,state,started + interval '30 minutes' AS until,
+      started < now()-interval '65 seconds' AS expired, started <= now()-interval '30 minutes' AS idle
+    FROM genie_turns WHERE owner=${owner} AND login_digest=${login} ORDER BY seq DESC LIMIT 30`;
+  if (rows[0]?.idle) return json([]);
   return json(
-    rows.reverse().map(({ id, request, response, state, expired }) => ({
+    rows.reverse().map(({ id, request, response, state, expired, until }) => ({
       id,
       request,
+      until,
+      draft: readState(state).draft,
       price: readState(state).price,
       ...(response ?? { steps: [], text: expired ? recovery : "Working…" }),
     })),
@@ -38,20 +42,37 @@ export async function POST(req: Request) {
   const host = req.headers.get("host");
   const protocol = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host ?? "") ? "http" : "https";
   if (!host || req.headers.get("origin") !== protocol + "://" + host) return json({}, 403);
-  const owner = await currentUser();
-  if (!owner) return json({}, 401);
+  const session = await currentSession();
+  if (!session) return json({}, 401);
+  const { owner, login } = session;
   const parsed = input.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return json({}, 400);
   const { id, message, shown } = parsed.data;
   const sql = database();
   const claim = await sql.begin(async (tx) => {
     await tx`SELECT owner FROM profiles WHERE owner=${owner} FOR UPDATE`;
-    const [last] = await tx`SELECT state,response,started>now()-interval '65 seconds' AS active
+    const [last] = await tx`SELECT response,started>now()-interval '65 seconds' AS active
       FROM genie_turns WHERE owner=${owner} ORDER BY seq DESC LIMIT 1`;
     if (last?.active && !last.response) return;
-    const rows = await tx`INSERT INTO genie_turns(owner,id,request) VALUES(${owner},${id},${message})
-      ON CONFLICT DO NOTHING RETURNING seq`;
-    if (rows.length) return { previous: readState(last?.state) };
+    const [prior] = await tx`SELECT state,started<=now()-interval '30 minutes' AS idle
+      FROM genie_turns WHERE owner=${owner} AND login_digest=${login} ORDER BY seq DESC LIMIT 1`;
+    const [row] = await tx`INSERT INTO genie_turns(owner,id,request,login_digest)
+      VALUES(${owner},${id},${message},${login}) ON CONFLICT DO NOTHING
+      RETURNING started + interval '30 minutes' AS until`;
+    if (!row) return;
+    if (prior?.idle)
+      await tx`DELETE FROM genie_turns WHERE owner=${owner} AND login_digest=${login} AND id<>${id}`;
+    const history = await tx<
+      { user: string; genie: string }[]
+    >`SELECT request AS "user", response->>'text' AS genie
+      FROM genie_turns WHERE owner=${owner} AND login_digest=${login} AND response IS NOT NULL
+      ORDER BY seq DESC LIMIT 4`;
+    return {
+      previous: readState(prior?.idle ? null : prior?.state),
+      history: history.reverse(),
+      until: row.until,
+      reset: !prior || prior.idle,
+    };
   });
   if (!claim) return json({ error: "Turn already submitted or in progress." }, 409);
   const signal = AbortSignal.any([req.signal, AbortSignal.timeout(40000)]);
@@ -66,13 +87,23 @@ export async function POST(req: Request) {
         question: claim.previous.question,
         selected: claim.previous.selected,
         last: claim.previous.last,
+        draft: claim.previous.draft,
       };
       let text: string;
       try {
-        text = await respond(owner, message, shown, claim.previous, state, signal, (step) => {
-          steps.push(step);
-          send({ step });
-        });
+        text = await respond(
+          owner,
+          message,
+          shown,
+          claim.previous,
+          state,
+          signal,
+          (step) => {
+            steps.push(step);
+            send({ step });
+          },
+          claim.history,
+        );
       } catch (error) {
         delete state.pending;
         text = error instanceof Refusal ? error.message : recovery;
@@ -80,9 +111,16 @@ export async function POST(req: Request) {
       const next = state.pending?.challenge ?? state.pending?.confirmation;
       const response = { steps, text, shown: next };
       await sql`UPDATE genie_turns SET response=${sql.json(response)},state=${sql.json(JSON.parse(JSON.stringify(state)))}
-        WHERE owner=${owner} AND id=${id}`;
+      WHERE owner=${owner} AND login_digest=${login} AND id=${id}`;
       for (const part of text.match(/.{1,32}(?:\s|$)|\S+\s*|\s+/g) ?? [text]) send({ part });
-      send({ done: true, shown: next, price: state.price });
+      send({
+        done: true,
+        shown: next,
+        price: state.price,
+        draft: state.draft,
+        until: claim.until,
+        reset: claim.reset,
+      });
       controller.close();
     },
   });

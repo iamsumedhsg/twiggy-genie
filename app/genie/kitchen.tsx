@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { cap, display, type Price } from "../../lib/agents/reconcile";
 import Chat from "./chat";
+import type { Draft } from "../../lib/agents/state";
 import type { Command, View, Result } from "../../lib/commerce";
 import type { Filters } from "../../lib/menu";
 import { centres } from "../../lib/profile";
@@ -10,11 +11,13 @@ import { useRequest } from "../request";
 
 export default function Kitchen({ initial, city }: { initial: View; city: string }) {
   const [price, setPrice] = useState<Price>();
+  const [memory, setMemory] = useState<Draft>();
   const [view, setView] = useState(initial);
   const [menu, setMenu] = useState<Result["menu"]>();
   const { send, pending, message, setMessage } = useRequest();
   const { cart, items, orders, pending: preview } = view;
   const { version, rules } = cart;
+  const draft = memory?.version === version ? memory : undefined;
   const latest = useRef(0);
   const [editing, setEditing] = useState(false);
   const refresh = useCallback(async () => {
@@ -84,7 +87,12 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
         {message}
       </div>
       <fieldset disabled={pending || editing} className="workspace kitchen">
-        <Chat onPrice={setPrice} refresh={refresh} pending={preview?.challenge ?? preview?.id} />
+        <Chat
+          onPrice={setPrice}
+          onDraft={setMemory}
+          refresh={refresh}
+          pending={preview?.challenge ?? preview?.id}
+        />
         <section className="panel finder">
           <h2>Find a dish</h2>
           <form
@@ -203,6 +211,41 @@ export default function Kitchen({ initial, city }: { initial: View; city: string
           </div>
         </section>
         <section className="panel cart" aria-labelledby="cart">
+          <aside className="receipt" aria-label="Draft receipt" aria-live="polite">
+            <div>
+              <strong>Draft receipt</strong>
+              <small>THIS SESSION</small>
+            </div>
+            {draft?.dish && (
+              <p>
+                Requested · {draft.quantity} × {draft.dish}
+                {draft.restaurant && " · " + draft.restaurant}
+              </p>
+            )}
+            {draft?.destination && <p>Requested delivery · {draft.destination}</p>}
+            {draft?.stage === "address" && <a href="/profile">Update delivery in Profile</a>}
+            {draft?.stage === "choose" && <p>Choose in chat · {draft.options.join(" / ")}</p>}
+            {draft?.stage === "limit" && <p>Waiting for a limit change</p>}
+            {rules.spend && (
+              <p>Budget · {price && cap(price) === rules.spend ? display(price) : "up to ₹" + rules.spend}</p>
+            )}
+            {rules.minutes && <p>Within {rules.minutes} minutes</p>}
+            {!!rules.diets.length && <p>{rules.diets.join(", ")}</p>}
+            {!!rules.allergens.length && <p>Avoid · {rules.allergens.join(", ")}</p>}
+            {!!items.length && (
+              <div>
+                <span>
+                  {items.reduce((n, i) => n + i.quantity, 0)} in cart · {Math.ceil(view.eta)} min
+                </span>
+                <strong>₹{view.total}</strong>
+              </div>
+            )}
+            <small>
+              {preview
+                ? "Review checkout before confirming."
+                : "Only items in your cart count toward the total."}
+            </small>
+          </aside>
           <h2 id="cart">Your cart</h2>
           {!items.length ? <p>Your cart is empty.</p> : <strong>{items[0].restaurant}</strong>}
           {items.map((d) => (

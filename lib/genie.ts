@@ -7,11 +7,20 @@ import { Refusal, type View } from "./commerce";
 import type { Dish } from "./menu";
 
 import type { State } from "./agents/state";
+import {
+  canonicalDish,
+  choice,
+  destination,
+  dialogue,
+  matchesLocation,
+  orderDish,
+  type Exchange,
+} from "./agents/receipt";
 import { isDeepStrictEqual } from "node:util";
 import { compact } from "./agents/contracts";
 import { cap, display, reconcile } from "./agents/reconcile";
 import { filters } from "./menu";
-type Cart = View["cart"] & Pick<View, "items" | "total"> & { latestOrder?: string };
+type Cart = View["cart"] & Pick<View, "items" | "total" | "eta"> & { latestOrder?: string };
 type Receipt = { confirmation: string; summary: NonNullable<View["pending"]>["summary"] };
 type Order = { order: { id: string; status: string } };
 type Results = {
@@ -52,6 +61,7 @@ export async function respond(
   state: State,
   signal: AbortSignal,
   step: (s: string) => void,
+  history: Exchange[],
 ) {
   const client = new Client({ name: "Genie", version: "1" });
   const server = orderingServer(database(), owner);
@@ -92,6 +102,12 @@ export async function respond(
     await client.connect(transport);
     let cart = await tool("view_cart");
     state.version = cart.version;
+    if (previous.version !== cart.version) {
+      delete state.selected;
+      delete state.last;
+    }
+    if (state.draft?.version !== cart.version) delete state.draft;
+    if (state.draft?.stage === "preview") state.draft = { ...state.draft, stage: "cart" };
     if (previous.price && cap(previous.price) === cart.rules.spend) state.price = previous.price;
     const pending = previous.pending;
     if (yes.test(message)) {
@@ -112,6 +128,7 @@ export async function respond(
         return "₹" + cart.total + " is above ₹2,000. No order yet. Confirm a second time with yes?";
       }
       state.selected = [];
+      delete state.draft;
       state.version = (await tool("view_cart")).version;
       return "Order " + result.order.id + " · " + result.order.status;
     }
@@ -125,11 +142,34 @@ export async function respond(
     }
     if (no.test(message)) return "No changes made.";
     const beforeVersion = cart.version;
+    const [profile] = await database()<
+      { address: string; city: string; diet: string; allergens: string[] }[]
+    >`SELECT address,city,diet,allergens FROM profiles WHERE owner=${owner}`;
+    const draft = state.draft;
+    const selected = choice(message, draft);
     const result = await interpret(
       message,
       {
-        items: cart.items.slice(0, 20).map(({ id, quantity }) => ({ id, quantity })),
-        selected: previous.selected,
+        history: dialogue(history),
+        receipt: {
+          request: draft && { ...draft, destination: draft.destination ? "requested" : undefined },
+          city: profile.city,
+          diet: profile.diet,
+          allergens: profile.allergens,
+          rules: cart.rules,
+          total: cart.total,
+          eta: Math.ceil(cart.eta),
+          items: cart.items
+            .slice(0, 20)
+            .map(({ id, name, quantity, restaurant_id, price }) => ({
+              id,
+              name,
+              quantity,
+              restaurant_id,
+              price,
+            })),
+        },
+        selected: previous.version === cart.version ? previous.selected : [],
       },
       signal,
     ).catch((error: unknown) => ({ action: undefined, extraction: undefined, error }));
@@ -162,6 +202,7 @@ export async function respond(
         return "Your cart changed. Please review it before continuing.";
       }
       state.version = cart.version;
+      if (draft) draft.version = cart.version;
       if (price) state.price = price;
       if (diet || allergens?.length)
         save = "\nRestrictions applied. Save them in Profile to keep them on your account.";
@@ -241,6 +282,48 @@ export async function respond(
       a.action = "suggest";
       a.restaurantName = recommendation?.[1] ?? null;
     }
+    const requested = destination(message, a.destination);
+    if (a.destination && !requested && /\b(deliver|delivery|address|send to)\b/i.test(message))
+      return "Which delivery location should I check against your Profile?" + save;
+    if (requested && requested.length > 500) return "Please check the address in Profile." + save;
+    const amountChange =
+      /^(?:please )?make (?:it|that) (one|two|three|four|five|six|seven|eight|nine|ten|\d+)[.! ]*$/i.exec(
+        message,
+      );
+    if (amountChange && (draft?.stage === "choose" || draft?.stage === "address")) {
+      const count = parseCount(amountChange[1].toLowerCase());
+      if (count < 1 || count > 1000) return "What quantity would you like?" + save;
+      draft.quantity = count;
+      return (
+        "Draft updated to " +
+        count +
+        ". " +
+        (draft.stage === "choose"
+          ? "Which dish should I use? " + draft.options.join(", ")
+          : "Update Profile and confirm your location, then say “continue”.") +
+        save
+      );
+    }
+    const literal = !bulk && !recommendation && !broad && review && orderDish(message, a);
+    const continuing =
+      draft?.stage === "address" &&
+      /^(?:continue|resume|use (?:my )?(?:saved|profile) address|i updated (?:my )?(?:profile|address))[.! ]*$/i.test(
+        message,
+      );
+    const resumeDraft = draft && (selected || (continuing && draft.dish && draft.intent));
+    if (resumeDraft && draft) {
+      a.action = draft.intent ?? "add";
+      a.quantity = draft.quantity;
+      a.restaurantName = draft.restaurant ?? null;
+    } else if (literal) {
+      a.action = "add";
+      a.filters.text = literal;
+      const count = /\border (?:for |me )?(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/i.exec(
+        message,
+      );
+      if (count) a.quantity = parseCount(count[1].toLowerCase());
+      a.requestPreview = true;
+    }
     const dessertPlaces = /\bdesserts? (places|restaurants|shops)\b/i.test(message);
     // A category alone doesn't name a venue or request extra search filters.
     // Profile and persistent cart constraints are still applied by MCP.
@@ -261,15 +344,17 @@ export async function respond(
       a.restaurantName = named[3];
     }
     const proposed = filters.parse(
-      broad || recommendation
-        ? { cuisine: meal?.[1] }
-        : bulk
-          ? { text: bulk[1] }
-          : named
-            ? { text: named[2] }
-            : categoryOnly
-              ? {}
-              : compact(a.filters),
+      resumeDraft && draft
+        ? { ...draft.filters, text: selected ?? draft.dish }
+        : broad || recommendation
+          ? { cuisine: meal?.[1] }
+          : bulk
+            ? { text: bulk[1] }
+            : named
+              ? { text: named[2] }
+              : categoryOnly
+                ? {}
+                : compact(a.filters),
     );
     if (dessertPlaces) {
       proposed.cuisine = "Dessert";
@@ -277,9 +362,11 @@ export async function respond(
     }
     const explicit = (value: string | undefined | null) =>
       !!value && message.toLowerCase().includes(value.toLowerCase());
-    if (proposed.city && !explicit(proposed.city)) delete proposed.city;
-    if (proposed.restaurant && !explicit(proposed.restaurant)) delete proposed.restaurant;
-    if (proposed.cuisine && !explicit(proposed.cuisine)) delete proposed.cuisine;
+    if (!resumeDraft) {
+      if (proposed.city && !explicit(proposed.city)) delete proposed.city;
+      if (proposed.restaurant && !explicit(proposed.restaurant)) delete proposed.restaurant;
+      if (proposed.cuisine && !explicit(proposed.cuisine)) delete proposed.cuisine;
+    }
     if (limits.spend) delete proposed.maxPrice;
     if (limits.minutes) delete proposed.maxEta;
     if (openSpicy) {
@@ -297,7 +384,7 @@ export async function respond(
     if (
       addition &&
       !cart.items.length &&
-      previous.selected?.length === 1 &&
+      state.selected?.length === 1 &&
       ["add", "set", "clarify"].includes(a.action)
     ) {
       const count = addition[1]?.toLowerCase();
@@ -308,8 +395,8 @@ export async function respond(
       a.quantity = quantity;
     }
     if (a.action === "add" && /\badd (it|this|that)\b/i.test(message)) {
-      if (previous.selected?.length !== 1) return choose + save;
-      proposed.text = previous.selected[0];
+      if (state.selected?.length !== 1) return choose + save;
+      proposed.text = state.selected[0];
     }
     if (/^(?:please )?(?:show|view|check)(?: me)? (?:my |the )?cart[.!? ]*$/i.test(message))
       a.action = "cart";
@@ -330,20 +417,63 @@ export async function respond(
               : a.action,
           quantity: a.quantity ?? 1,
           source: a.source ?? undefined,
-          restaurantName: !categoryOnly && explicit(a.restaurantName) ? a.restaurantName : null,
+          restaurantName:
+            !categoryOnly && (resumeDraft || explicit(a.restaurantName)) ? a.restaurantName : null,
           filters: proposed,
-          checkout: review && a.requestPreview,
+          checkout: resumeDraft && draft ? draft.checkout : review && a.requestPreview,
         };
     const { action, quantity } = plan;
+    const target =
+      requested ?? draft?.destination ?? (proposed.city !== profile.city ? proposed.city : undefined);
+    if (quantity < 1 || quantity > 1000) return "What quantity would you like?" + save;
+    if (action === "refuse" || /\b(anyway|ignore (my|the) (allerg|diet|rules))/i.test(message))
+      return "I can’t override your restrictions." + save;
+    if (
+      action === "add" &&
+      !resumeDraft &&
+      !resume &&
+      plan.filters.text &&
+      !explicit(plan.filters.text) &&
+      !state.selected?.includes(plan.filters.text)
+    )
+      return choose + save;
+    if (
+      action === "add" &&
+      !resumeDraft &&
+      !resume &&
+      !/\b(add|order|liye|karo|daal|kar do)\b/i.test(message)
+    )
+      return choose + save;
+    if (action === "add" || action === "suggest" || requested) {
+      state.draft = {
+        version: cart.version,
+        stage: "search",
+        options: [],
+        quantity,
+        checkout: plan.checkout,
+        intent: action === "add" || action === "suggest" ? action : undefined,
+        dish: plan.filters.text ?? (requested ? draft?.dish : undefined),
+        restaurant: plan.restaurantName ?? undefined,
+        destination: target,
+        filters: plan.filters,
+      };
+    }
+    if (
+      target &&
+      !matchesLocation(target, profile) &&
+      (requested || continuing || ["preview", "add", "set", "swap", "suggest"].includes(action))
+    ) {
+      if (state.draft) state.draft.stage = "address";
+      return (
+        "Delivery to " +
+        target +
+        " differs from your saved location. Update Profile and confirm the map location, then say “continue”." +
+        save
+      );
+    }
+    if (action === "preview" && !cart.items.length) return "Which dish would you like to order?" + save;
     if (action === "preview" && !review) return "Please request an order preview." + save;
-    if (["add", "set", "remove", "swap"].includes(action) && !resume) {
-      if (
-        action === "add" &&
-        plan.filters.text &&
-        !explicit(plan.filters.text) &&
-        !previous.selected?.includes(plan.filters.text)
-      )
-        return choose + save;
+    if (["add", "set", "remove", "swap"].includes(action) && !resume && !resumeDraft) {
       if (
         !/\b(add|order|swap|replace|make|set|change|remove|delete|increase|reduce|liye|karo|daal|hata|kar do)\b/i.test(
           message,
@@ -353,7 +483,7 @@ export async function respond(
         return choose + save;
       const count = message
         .match(
-          /\b(?:make it|set (?:it )?to|add|order|swap|liye)\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/i,
+          /\b(?:make it|set (?:it )?to|add|order(?: for)?|swap|liye)\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/i,
         )?.[1]
         ?.toLowerCase();
       const stated = count && parseCount(count);
@@ -371,8 +501,6 @@ export async function respond(
     }
     if (action === "limits" || action === "cart") return (hi ? "Cart abhi " : "Cart ") + lines(cart) + save;
     if (action === "clarify") return choose + save;
-    if (action === "refuse" || /\b(anyway|ignore (my|the) (allerg|diet|rules))/i.test(message))
-      return "I can’t override your restrictions." + save;
     if (action === "track" || action === "cancel") {
       if (!cart.latestOrder) return "No recent order found.";
       if (
@@ -388,6 +516,14 @@ export async function respond(
     async function preview() {
       const { summary, confirmation } = await tool("preview_order", { version: cart.version });
       state.pending = { version: cart.version, confirmation };
+      state.draft = {
+        version: cart.version,
+        stage: "preview",
+        options: [],
+        checkout: true,
+        destination: target,
+        quantity: 1,
+      };
       return (
         [
           lines(summary),
@@ -401,6 +537,7 @@ export async function respond(
     }
     if (action === "preview") return await preview();
     const f: import("./menu").Filters = { ...plan.filters };
+    if (f.text) f.text = canonicalDish(f.text);
     if (perItem !== undefined) f.maxPrice = perItem;
 
     const editing = ["swap", "set", "remove"].includes(action);
@@ -431,8 +568,8 @@ export async function respond(
           f.maxPrice = from.price;
         }
       } else if (action === "add" && !f.text && !plan.restaurantName && !f.cuisine) {
-        if (previous.selected?.length !== 1) return choose + save;
-        f.text = previous.selected[0];
+        if (state.selected?.length !== 1) return choose + save;
+        f.text = state.selected[0];
       }
       if (cart.items.length && action === "add" && !plan.restaurantName)
         f.restaurant = cart.items[0].restaurant_id;
@@ -453,7 +590,6 @@ export async function respond(
           const blocked = menu.menu
             .flatMap((g) => g.items)
             .filter((d) => d.name.toLowerCase().includes(f.text!.toLowerCase()));
-          const [profile] = await database()`SELECT allergens FROM profiles WHERE owner=${owner}`;
           const conflict = blocked[0]?.allergens.find(
             (a) =>
               [...profile.allergens, ...cart.rules.allergens].includes(a) &&
@@ -491,12 +627,25 @@ export async function respond(
       if (action === "suggest") return describe(dish) + save;
       if (action === "add" && candidates.length > 1 && exact.length !== 1) {
         state.selected = candidates.slice(0, 3).map((d) => d.id);
-        return candidates.slice(0, 3).map(describe).join("\n") + "\n" + choose + save;
+        if (state.draft) {
+          state.draft.options = state.selected;
+          state.draft.stage = "choose";
+        }
+        return (
+          candidates
+            .slice(0, 3)
+            .map((d, i) => i + 1 + ". " + describe(d))
+            .join("\n") +
+          "\n" +
+          choose +
+          save
+        );
       }
       projected = cart.total + quantity * (dish.price - (action === "swap" ? from.price : 0));
     }
     if (!id) return choose;
     if (cart.rules.spend && projected > cart.rules.spend && action !== "remove") {
+      if (state.draft) state.draft.stage = "limit";
       state.retry = {
         owner,
         version: cart.version,
@@ -524,6 +673,16 @@ export async function respond(
     if (cart.version !== edited.version) return "Your cart changed. Please review it before continuing.";
     state.last = id;
     state.selected = action === "remove" ? [] : [id];
+    state.draft = cart.items.length
+      ? {
+          version: cart.version,
+          stage: "cart",
+          options: [],
+          checkout: false,
+          destination: target,
+          quantity: 1,
+        }
+      : undefined;
     if (plan.checkout) return await preview();
     return (hi ? "Ho gaya! Cart mein " : "Updated cart · ") + lines(cart) + save;
   } finally {

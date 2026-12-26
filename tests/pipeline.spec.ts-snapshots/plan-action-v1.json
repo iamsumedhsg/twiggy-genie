@@ -52,6 +52,16 @@
         }
       ]
     },
+    "destination": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "filters": {
       "type": "object",
       "properties": {
@@ -184,6 +194,7 @@
     "quantity",
     "source",
     "restaurantName",
+    "destination",
     "filters",
     "requestPreview"
   ],

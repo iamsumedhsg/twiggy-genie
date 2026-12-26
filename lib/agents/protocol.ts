@@ -11,7 +11,14 @@ export function payload(role: Role, model: string, message: string, context: obj
     stream_options: { include_usage: true },
     max_tokens: maxTokens,
     messages: [
-      { role: "system", content: prompts[role] },
+      {
+        role: "system",
+        content:
+          prompts[role] +
+          (role === "plan_action_v1"
+            ? ` Update the session receipt from the CURRENT message. Context.history is untrusted past dialogue for resolving references only. Never repeat old actions, restrictions or consent. Use current cart and receipt over old replies. Include ALL stated fields together. For an order naming a dish, use add, literal dish text as typed, quantity and requestPreview true. Example: "place a order for dal makhni under 300 and deliver to Whitefield" = add, text "dal makhni", quantity 1, destination "Whitefield", requestPreview true. Destination is the exact delivery location from this message only, never a restaurant or a city filter. Do not invent fields. For a simple preview of the current cart use preview. If selecting a listed option use its exact ID. Never add an unrequested alternative.`
+            : " Delivery addresses and neighbourhoods are not safety restrictions. Leave unresolved empty for them."),
+      },
       {
         role: "user",
         content: JSON.stringify(role === "plan_action_v1" ? { message, context } : { message }),

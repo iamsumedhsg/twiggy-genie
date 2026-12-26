@@ -1,12 +1,22 @@
 import { test, expect } from "@playwright/test";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
+import postgres from "postgres";
 import { voiceJourney } from "./voice";
+import { compound, receiptJourney } from "./receipt";
 import dishes from "../twiggy_genie_v1/dishes.json" with { type: "json" };
 import places from "../twiggy_genie_v1/restaurants.json" with { type: "json" };
 
 const original = "Order something spicy under 300 that arrives in 30 minutes";
+const contexts = new Map<
+  string,
+  { history: { user: string; genie: string }[]; receipt: { request?: { dish: string } } }
+>();
 const fixtures: Record<string, Record<string, unknown>> = {
+  [compound]: { action: "preview" },
+  continue: { action: "clarify" },
+  "second one": { action: "clarify" },
+  "Order D1807 under 300 and deliver to Whitefield": { action: "preview" },
   "Something tasty": { action: "suggest" },
   "A vegetarian lunch under 350": { action: "suggest", filters: { text: "lunch" } },
   "A dessert under 150": { action: "suggest", filters: { text: "dessert" } },
@@ -22,6 +32,7 @@ const fixtures: Record<string, Record<string, unknown>> = {
   "Preview my cart": { action: "preview" },
   "Show my cart": { action: "list" },
   "Make it two": { action: "set", quantity: 2 },
+  "Make it one": { action: "set", quantity: 1 },
   "Where is my food?": { action: "track" },
   "Show me dessert places": {
     action: "list",
@@ -52,7 +63,8 @@ const provider = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
   const { messages, tools, model } = JSON.parse(body);
-  const { message } = JSON.parse(messages[1].content);
+  const { message, context } = JSON.parse(messages[1].content);
+  if (context) contexts.set(message, context);
   const { name, strict, parameters } = tools[0].function;
   const extract = name === "extract_restrictions_v1";
   expect(strict).toBe(true);
@@ -81,6 +93,7 @@ const provider = createServer(async (req, res) => {
         quantity: null,
         source: null,
         restaurantName: null,
+        destination: null,
         requestPreview: false,
         ...f,
         filters: {
@@ -105,6 +118,49 @@ test.beforeAll(async () => {
 test.afterAll(() => {
   provider.close();
 });
+for (const width of [390, 1440])
+  test("receipt, session isolation and idle reset " + width, async ({ page, browser }) => {
+    test.setTimeout(90000);
+    const url = new URL(process.env.DATABASE_URL!);
+    if (url.hostname !== "127.0.0.1" || url.port !== "55432") throw Error("Disposable database required");
+    const { login, origin, send } = await receiptJourney(page, width);
+    expect(contexts.get(compound)?.history).toEqual([]);
+    expect(contexts.get("continue")?.receipt.request?.dish).toBe("dal makhni");
+    const history = contexts.get("Show my cart")!.history;
+    expect(history.map((h) => h.user)).toEqual([
+      "second one",
+      "No",
+      "Order D1807 under 300 and deliver to Whitefield",
+      "No",
+    ]);
+    expect(history.every((h) => !!h.genie)).toBe(true);
+    const other = await browser.newContext({ baseURL: origin });
+    const sql = postgres(url.href);
+    try {
+      const signIn = async () => {
+        const response = await other.request.post("/api/account/login", { headers: { origin }, data: login });
+        expect(response.ok()).toBeTruthy();
+        expect(await (await other.request.get("/api/genie")).json()).toEqual([]);
+      };
+      await signIn();
+      const data = { id: randomUUID(), message: "Show my cart" };
+      await other.request.post("/api/genie", { headers: { origin }, data });
+      expect(contexts.get("Show my cart")?.history).toEqual([]);
+      expect((await other.request.post("/api/genie", { headers: { origin }, data })).status()).toBe(409);
+      await other.request.post("/api/account/logout", { headers: { origin }, data: {} });
+      await signIn();
+      expect((await (await page.request.get("/api/genie")).json()).length).toBeGreaterThan(4);
+      await sql`UPDATE genie_turns SET started=now()-interval '31 minutes' WHERE owner=(SELECT id FROM users WHERE email=${login.email})`;
+      await page.reload();
+      await send("Show my cart", "272");
+      expect(contexts.get("Show my cart")?.history).toEqual([]);
+      expect(contexts.get("Show my cart")?.receipt.request).toBeUndefined();
+      await expect(page.locator(".question")).toHaveCount(1);
+    } finally {
+      await sql.end();
+      await other.close();
+    }
+  });
 for (const width of [390, 1440])
   test("voice consent and fallback " + width, async ({ page }) => {
     test.setTimeout(90000);

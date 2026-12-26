@@ -11,6 +11,7 @@ Phases 01–07 are complete. Optional browser voice passed at `dc3cc57` on [Prod
 | 05 | [Streaming Genie and multi-page journey](05-genie.md) | `phase/05-genie` | Complete, tested at `463460d`. [Production evidence](05-genie.md#2026-12-25-production-verification), [AI pipeline spec](../specs/ai-pipeline/spec.md) and [verification plan](../specs/ai-pipeline/plan.md) |
 | 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Complete, tested at `75eb2f4`. [Release evidence](06-delivery.md#2026-12-26-release-verification) |
 | 07 | [Optional browser voice](07-voice.md) | `phase/07-voice` | Complete, tested at `dc3cc57`. [Production evidence](07-voice.md#2026-12-26-production-verification) |
+| 08 | [Genie session receipt and compound orders](08-genie-memory.md) | `phase/08-genie-memory` | Phase 07 entry passed from `dc69fe9`. Implementation in progress |
 
 ### Branch and handoff checks
 

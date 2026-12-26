@@ -14,7 +14,9 @@ export default defineConfig({
         use: { viewport: { width, height: 900 } },
       }))
     : undefined,
-  testMatch: live ? ["production.spec.ts", "mcp.spec.ts"] : "**/!(production).spec.ts",
+  testMatch: live
+    ? ["production.spec.ts", "mcp.spec.ts", "receipt-live.spec.ts"]
+    : "**/!(production|receipt-live).spec.ts",
   workers: live ? 2 : 1,
   timeout: live ? 120000 : 30000,
   expect: { timeout: live ? 20000 : 5000 },

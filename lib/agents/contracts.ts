@@ -53,6 +53,7 @@ export const actionV1 = z.strictObject({
   quantity: z.int().positive().max(1000).nullable(),
   source: label,
   restaurantName: label,
+  destination: z.string().trim().min(1).max(500).nullable(),
   filters: searchFiltersV1,
   requestPreview: z.boolean(),
 });

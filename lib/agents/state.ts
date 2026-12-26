@@ -1,7 +1,22 @@
 import { z } from "zod";
+import { filters } from "../menu";
 const dishId = z.string().regex(/^D\d{4}$/);
 const version = z.int().nonnegative();
+const draftSchema = z.strictObject({
+  version,
+  dish: z.string().max(100).optional(),
+  restaurant: z.string().max(100).optional(),
+  quantity: z.int().positive().max(1000),
+  destination: z.string().max(500).optional(),
+  checkout: z.boolean(),
+  intent: z.enum(["add", "suggest"]).optional(),
+  stage: z.enum(["search", "address", "choose", "limit", "cart", "preview"]),
+  options: z.array(dishId).max(5),
+  filters: filters.optional(),
+});
+export type Draft = z.infer<typeof draftSchema>;
 const stateSchema = z.strictObject({
+  draft: draftSchema.optional(),
   roles: z.tuple([z.literal("extract_restrictions_v1"), z.literal("plan_action_v1")]),
   selected: z.array(dishId).max(5).optional(),
   last: dishId.optional(),
