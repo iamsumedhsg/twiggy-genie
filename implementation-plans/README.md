@@ -1,5 +1,7 @@
 # Twiggy Genie implementation tracker
 
+Phase 05 [contextual recommendations](05-genie.md#contextual-recommendations) on `genie/routed-chat` passed 23 local tests at `1b6b3ae` on 2026-12-26. A live Groq and Muse exchange also passed using a disposable account. Production remains paused.
+
 Phase 05 [Muse stream fix](05-genie.md#muse-stream-fix) on `genie/routed-chat` passed 22 local tests at `b2d78c3` on 2026-12-26. Live Muse parsing verified with synthetic data. Production remains paused.
 
 The Phase 05 [inline chat update](05-genie.md#inline-chat) on `genie/routed-chat` passed all 19 local tests at `65e9e60` on 2026-12-26. Production remains paused.

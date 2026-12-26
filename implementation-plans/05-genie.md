@@ -38,6 +38,12 @@ Run all 15 Mohan steps on the deployed site, including the ₹300 limit, Hinglis
 
 ## Execution evidence
 
+### Contextual recommendations
+
+2026-12-26 on `genie/routed-chat`. Created checkpoint `98963ac` before implementation. Tested code `1b6b3ae` with the local setup below. Ran `npm.cmd run typecheck`, `npm.cmd run build` and the entry command with TWIGGY_LIVE_SMOKE=0. Fixed initial type errors and updated two English-only assertions after “Aur batao” correctly prompted in Hinglish. All 23 local tests passed with fixture providers, disposable PostgreSQL, both MCP protocol versions and Edge. A separate catalogue check passed all seven preferences after correcting the test to include the Coastal variant of Veg Thali.
+
+For the owner-authorized live check used local Next production on 127.0.0.1:3194 with disposable PostgreSQL on 55439, the same model environment as below and a new Bengaluru vegetarian account with ₹500 default budget. Set spend to ₹149 through the account commerce API. Sent “aaj bohot thand hai”, “toh kuch garam ho jaye” and “nhi kuch aur” through authenticated POST /api/genie within the one Groq and six Muse request allowance. Observed tool-free Hinglish, then D2718 at ₹92, then D1511 at ₹114. Cart and orders remained empty. Afterwards tightened the social prompt to avoid specific drink suggestions, refined language switching and filter inheritance, and reran with fixtures only. The /genie regression test also reloads before rejection, injects an invalid rank and verifies Add to cart uses the displayed eligible ID. Ranking adds at most one Muse call per recommendation. Typical serving styles are inferred from dish names. No hosted changes.
+
 ### Muse stream fix
 
 2026-12-26 on `genie/routed-chat` at `b2d78c3`. Owner authorized six Muse requests. Ran three pairs using the configured AICredits models and the protocol payload and decoder with empty history and a synthetic Bengaluru vegetarian cart. The first pair failed parsing despite HTTP 200. The second showed a repeated empty tool finish marker. After the fix both decoded correctly with strict spend below ₹150 and a suggestion at spice level 4 or higher. No live account data or order tools used.

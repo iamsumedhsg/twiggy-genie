@@ -1,13 +1,13 @@
 Twiggy Genie progress report
 
 Current status
-Phase 05 Muse stream fix on genie/routed-chat passed local checks at b2d78c3. Main and phase/05-genie remain at 0f457c0. Production remains paused.
+Phase 05 contextual recommendations on genie/routed-chat passed local checks at 1b6b3ae. Main and phase/05-genie remain at 0f457c0. Production remains paused.
 
 Frontend progress
-The centered composer moves down on first send. Chat shows tool activity, inline dish, cart, preview and order cards, guarded confirmation buttons and an expandable live cart. Discover still offers manual checkout.
+Chat remembers language, craving and rejected dishes during the session. Recommendations include a conversational question and an Add to cart button. Inline previews, guarded consent and manual checkout remain available.
 
 Verification and blockers
-Typecheck, build and 22 tests passed with disposable PostgreSQL, MCP, fixture models and Edge. Live Muse decoding verified on synthetic input. Hosted and full live chat checks remain outstanding.
+Typecheck, build and 23 tests passed with disposable PostgreSQL, MCP, fixture models and Edge. Verified a cold-weather exchange with live Groq and Muse on a disposable account. Hosted verification remains outstanding.
 
 Next session
 Keep Production paused. Before a future release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify live providers and hosted journeys with authorization.
@@ -117,3 +117,8 @@ Blockers and next steps: Local verification complete. Keep Production paused and
 Changes: Recognize standalone rain comments and spicy Hinglish recommendations. Accept repeated empty Muse finish markers while rejecting appended actions or text.
 Checks: Used six authorized Muse calls with synthetic data. Reproduced and fixed both decoder failures. Typecheck, build, repeated seeds, all 22 tests and Git diff checks passed.
 Blockers and next steps: No local blocker. Keep Production paused. Full live browser verification requires separate authorization.
+
+2026-12-26 | Contextual recommendations
+Changes: Created checkpoint 98963ac. Added preference and rejection memory, bounded Muse selection from eligible MCP results, guarded invitation text, shared language and explicit Add to cart.
+Checks: Corrected type errors and language expectations. Typecheck, build, 23 tests and Git diff checks passed. Live exchange returned Dabeli then Pav Bhaji under ₹150 with no cart or order mutation.
+Blockers and next steps: No local blocker. Serving temperature is inferred from dish type. Keep Production paused until hosted verification is authorized.
