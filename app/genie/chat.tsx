@@ -1,6 +1,9 @@
-"use client";
-import { useState, useEffect, useRef, useCallback } from "react";
-import { ArrowUpRight, ShoppingBag, Send, Soup } from "lucide-react";
+﻿"use client";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import { ArrowUpRight, Send, Soup } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { Consent, LiveCart, ResultCard } from "./cards";
+import type { ChatCard } from "../../lib/agents/cards";
 import type { View } from "../../lib/commerce";
 import type { Price } from "../../lib/agents/reconcile";
 
@@ -9,6 +12,7 @@ type Turn = {
   request: string;
   text: string;
   steps: string[];
+  card?: ChatCard;
   price?: Price;
   until?: string;
   shown?: string;
@@ -53,11 +57,16 @@ export default function Chat({ initial }: { initial: View }) {
   const [error, setError] = useState("");
   const log = useRef<HTMLDivElement>(null);
   const sending = useRef(false);
+  const reduced = useReducedMotion();
+  const firstSend = useRef<string | null>(null);
+  const follow = useRef(true);
   const last = rows.at(-1);
   const disabled = busy || last?.text === "Working…";
-  useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [rows]);
+  useLayoutEffect(() => {
+    const thread = log.current;
+    if (!thread || !follow.current) return;
+    thread.scrollTop = thread.scrollHeight;
+  }, [rows, busy, cart.cart.version, cart.pending?.id, cart.pending?.challenge, offline]);
   async function history() {
     const r = await fetch("/api/genie");
     if (!r.ok) throw Error();
@@ -95,6 +104,8 @@ export default function Chat({ initial }: { initial: View }) {
     setBusy(true);
     setError("");
     const id = crypto.randomUUID();
+    follow.current = true;
+    if (!rows.length) firstSend.current = id;
     const turn: Turn = { id, request, steps: [], text: "" };
     let reset = false;
     const show = () => setRows([...(reset ? [] : rows), { ...turn }]);
@@ -117,6 +128,7 @@ export default function Chat({ initial }: { initial: View }) {
         for (const line of events) {
           const event = JSON.parse(line);
           if (event.discard) turn.text = "";
+          if (event.card) turn.card = event.card;
           if (event.step) turn.steps.push(event.step);
           if (event.part) turn.text += event.part;
           if (event.done) {
@@ -139,24 +151,51 @@ export default function Chat({ initial }: { initial: View }) {
       setBusy(false);
     }
   }
-  const { spend, minutes } = cart.cart.rules;
+  const spend = cart.cart.rules.spend;
   const strict = last?.price?.comparison === "lt" && last.price.value - 1 === spend;
-  const shown = last?.shown === (cart.pending?.challenge ?? cart.pending?.id) ? last?.shown : undefined;
-  return <div className="conversation">
+  const limit = spend == null ? undefined : strict ? "under ₹" + last.price?.value : "up to ₹" + spend;
+  const shown = !offline && last?.shown === (cart.pending?.challenge ?? cart.pending?.id) ? last?.shown : undefined;
+  const active = !!rows.length;
+  const entering = !reduced && active && firstSend.current === last?.id;
+  const browse = <a href="/discover">Browse restaurants <ArrowUpRight size={15} aria-hidden/></a>;
+  return <div className={"conversation" + (active ? " active" : "")}>
     <section className="composer" aria-labelledby="welcome">
-      <h1 id="welcome"><Soup aria-hidden size={32}/>{rows.length ? "Genie" : "Start a chat with Genie"}</h1>
-      <div className="thread" ref={log} role="log" aria-label="Chat history">
-        {!rows.length && <p>Tell me what you’re craving, your budget and how soon you need it. English or Hinglish works.</p>}
-        {rows.map(turn => <article key={turn.id}>
+      {active ? <motion.div className="chat-head" initial={entering ? {opacity: 0} : false}
+        animate={{opacity: 1}} transition={{duration: .2, delay: .32}}>
+        <h1 id="welcome"><Soup aria-hidden size={24}/>Genie</h1>{browse}
+      </motion.div> : <div className="intro">
+        <h1 id="welcome"><Soup aria-hidden size={34}/>Start a chat with Genie</h1>
+        <p>Tell me what you’re craving, your budget and how soon you need it.</p>
+      </div>}
+      {active && <motion.div className="thread" ref={log} role="log" aria-label="Chat history"
+        onScroll={e => {
+          const el = e.currentTarget;
+          if (!sending.current) follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+        }}
+        onWheel={e => { if (e.deltaY < 0) follow.current = false; }}
+        onTouchMove={() => { follow.current = false; }}
+        initial={entering ? { opacity: 0, y: 7 } : false}
+        animate={{ opacity: 1, y: 0 }} transition={{ duration: .24, delay: entering ? .42 : 0 }}>
+        {rows.map(turn => <motion.article key={turn.id}
+          initial={reduced || !sending.current || entering ? false : {opacity: 0, y: 6}}
+          animate={{opacity: 1, y: 0}} transition={{duration: .2}}>
           <p className="question">{turn.request}</p>
+          <div className="byline"><Soup size={18} aria-hidden/> Genie</div>
           {!!turn.steps.length && <details open={!turn.text}>
             <summary>Tool activity</summary>
             {turn.steps.map((s,i) => <small key={i}>{s}</small>)}
           </details>}
-          <div className="reply">{turn.text || "Thinking…"}</div>
-        </article>)}
-      </div>
-      {error && <p role="alert">{error}</p>}
+          <div className="reply">{turn.card ? <ResultCard card={turn.card}/> :
+            turn.text || <motion.span initial={false} animate={{opacity: reduced ? 1 : [.55,1,.55]}}
+              transition={{duration: 1.5, repeat: Infinity}}>Thinking…</motion.span>}</div>
+          {turn === last && shown && <Consent second={!!cart.pending?.challenge}
+            disabled={disabled} reply={message => void submit(message, shown)}/>}
+        </motion.article>)}
+      </motion.div>}
+      <motion.div className="dock" layout={reduced ? false : "position"}
+        transition={{layout: {duration: .45, ease: [.22, .68, .23, 1]}}}>
+        {error && <p role="alert">{error}</p>}
+        <LiveCart cart={cart} limit={limit} offline={offline}/>
       <form onSubmit={e => {
         e.preventDefault();
         const form = e.currentTarget;
@@ -180,23 +219,8 @@ export default function Chat({ initial }: { initial: View }) {
           </div>
         </fieldset>
       </form>
-      <a href="/discover">Browse restaurants <ArrowUpRight size={16} aria-hidden/></a>
+      </motion.div>
+      {!active && browse}
     </section>
-    <aside className="cart panel" aria-label="Your cart">
-      <h2><ShoppingBag size={22} aria-hidden/> Your cart</h2>
-      {offline && <p role="alert">Cart refresh failed. Check your connection.</p>}
-      {!cart.items.length && <p>Your cart is empty.</p>}
-      {cart.items.map(item => <div className="cost" key={item.id}>
-        <span>{item.quantity} × {item.name}</span><b>₹{item.quantity * item.price}</b>
-      </div>)}
-      <div className="total">Total <strong>₹{cart.total}</strong></div>
-      {!!cart.items.length && <p>About {Math.ceil(cart.eta)} min</p>}
-      {spend != null && <p>Order limit {strict ? "under ₹" + last.price?.value : "up to ₹" + spend}</p>}
-      {minutes != null && <p>Within {minutes} minutes</p>}
-      <a href="/discover#cart">Edit cart</a>
-      {(!!cart.cart.rules.allergens.length || !!cart.cart.rules.diets.length) &&
-        <p><a href="/profile?review=limits">Save dietary preferences</a></p>}
-      {cart.orders.slice(0,1).map(o => <p key={o.id}><b>{o.status}</b><br/>Order ID {o.id}</p>)}
-    </aside>
   </div>;
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { database } from "./db";
+import { basketCard, menuCard, type ChatCard } from "./agents/cards";
 import { orderingServer } from "./mcp";
 import { interpret } from "./intent";
 import { Refusal, type View } from "./commerce";
@@ -76,6 +77,7 @@ export async function respond(
   signal: AbortSignal,
   step: (s: string) => void,
   history: Exchange[],
+  present: (card: ChatCard) => void,
 ) {
   const client = new Client({ name: "Genie", version: "1" });
   const server = orderingServer(database(), owner);
@@ -146,6 +148,7 @@ export async function respond(
       state.selected = [];
       delete state.draft;
       state.version = (await tool("view_cart")).version;
+      present({ kind: "order", id: result.order.id, status: result.order.status, note: "" });
       return "Order " + result.order.id + " · " + result.order.status;
     }
     if (pending) {
@@ -176,7 +179,14 @@ export async function respond(
       )
         delete state.question;
     }
-    if (advice) return await advise(advice, cart, profile.budget, tool);
+    if (advice) {
+      const answer = await advise(advice, cart, profile.budget, tool);
+      if (answer.includes(lines(cart)) && cart.items.length) {
+        present({ kind: "cart", title: advice.hindi ? "Cart mein" : "Your cart",
+          basket: basketCard(cart), note: answer.slice(answer.indexOf("\n") + 1) });
+      }
+      return answer;
+    }
     const exactAdd = explicitAdd(message);
     const draft = state.draft;
     const selected = choice(message, draft);
@@ -590,7 +600,10 @@ export async function respond(
       )
         return "Your cart changed. Please review it before continuing." + save;
     }
-    if (action === "limits" || action === "cart") return (hi ? "Cart abhi " : "Cart ") + lines(cart) + save;
+    if (action === "limits" || action === "cart") {
+      present({ kind: "cart", title: hi ? "Cart abhi" : "Your cart", basket: basketCard(cart), note: save });
+      return (hi ? "Cart abhi " : "Cart ") + lines(cart) + save;
+    }
     if (action === "clarify") return choose + save;
     if (action === "track" || action === "cancel") {
       if (!cart.latestOrder) return "No recent order found.";
@@ -602,6 +615,7 @@ export async function respond(
       const { order } = await tool(action === "track" ? "track_order" : "cancel_order", {
         order: cart.latestOrder,
       });
+      present({ kind: "order", id: order.id, status: order.status, note: save });
       return "Order " + order.id + " · " + order.status + save;
     }
     async function preview() {
@@ -615,14 +629,17 @@ export async function respond(
         destination: target,
         quantity: 1,
       };
+      const note = hi
+        ? "Warnings accept karke order karna hai? Haan ya nahi."
+        : "Reply yes to accept these terms and place the order, or no to decline.";
+      present({ kind: "preview", basket: basketCard(summary), warnings: summary.warnings,
+        address: summary.address, note: note + save });
       return (
         [
           lines(summary),
           summary.address + " · " + Math.ceil(summary.eta) + " min",
           ...summary.warnings,
-          hi
-            ? "Warnings accept karke order karna hai? Haan ya nahi."
-            : "Reply yes to accept these terms and place the order, or no to decline.",
+          note,
         ].join("\n") + save
       );
     }
@@ -698,6 +715,8 @@ export async function respond(
             ),
           );
         state.selected = other ? [other.id] : [];
+        if (other) present(menuCard([other], reason +
+          (available(other) ? " Try this instead?" : " Swap one item for this?") + save));
         return (
           reason +
           (other
@@ -709,15 +728,20 @@ export async function respond(
       if (action === "list") {
         const places = [...new Map(candidates.map((d) => [d.restaurant_id, d])).values()].slice(0, 5);
         state.selected = places.map((d) => d.id);
+        present(menuCard(places, save));
         return places.map(describe).join("\n") + save;
       }
       const exact = candidates.filter((d) => d.name.toLowerCase() === f.text?.toLowerCase());
       const dish = exact.length === 1 ? exact[0] : candidates[0];
       id = dish.id;
       state.selected = [id];
-      if (action === "suggest") return describe(dish) + save;
+      if (action === "suggest") {
+        present(menuCard([dish], save));
+        return describe(dish) + save;
+      }
       if (action === "add" && candidates.length > 1 && exact.length !== 1) {
         state.selected = candidates.slice(0, 3).map((d) => d.id);
+        present(menuCard(candidates.slice(0, 3), choose + save));
         if (state.draft) {
           state.draft.options = state.selected;
           state.draft.optionNames = candidates.slice(0, 3).map((d) => d.name);
@@ -792,6 +816,8 @@ export async function respond(
         ? { version: cart.version, stage: "cart", options: [], checkout: false, destination, quantity: 1 }
         : undefined;
       if (checkout) return await preview();
+      present({ kind: "cart", title: hi ? "Ho gaya! Cart mein" : "Updated cart",
+        basket: basketCard(cart), note: save });
       return (hi ? "Ho gaya! Cart mein " : "Updated cart · ") + lines(cart) + save;
     }
   } finally {

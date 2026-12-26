@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ChatCard } from "../../../lib/agents/cards";
 import { database } from "../../../lib/db";
 import { currentSession, json } from "../../../lib/session";
 import { respond } from "../../../lib/genie";
@@ -93,6 +94,7 @@ export async function POST(req: Request) {
         draft: claim.previous.draft,
       };
       let text: string;
+      let card: ChatCard | undefined;
       let streamed = false;
       try {
         if (routeChat(message, claim.previous) === "groq") {
@@ -121,18 +123,21 @@ export async function POST(req: Request) {
             send({ step });
           },
           claim.history,
+          result => { card = result; },
         );
       } catch (error) {
+        card = undefined;
         if (streamed) send({ discard: true });
         streamed = false;
         delete state.pending;
         text = error instanceof Refusal ? error.message : recovery;
       }
       const next = state.pending?.challenge ?? state.pending?.confirmation;
-      const response = { steps, text, shown: next };
+      const response = { steps, text, shown: next, card };
       await sql`UPDATE genie_turns SET response=${sql.json(response)},state=${sql.json(JSON.parse(JSON.stringify(state)))}
       WHERE owner=${owner} AND login_digest=${login} AND id=${id}`;
-      if (!streamed) {
+      if (card) send({ card, part: text });
+      else if (!streamed) {
         for (const part of text.match(/.{1,32}(?:\s|$)|\S+\s*|\s+/g) ?? [text]) send({ part });
       }
       send({

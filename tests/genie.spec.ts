@@ -178,7 +178,22 @@ for (const width of [390, 1440])
           data: { action: "view" },
         })
       ).json();
+    const dock = page.locator(".dock");
+    await expect(page.getByText("Send message")).toBeEnabled();
+    const startY = (await dock.boundingBox())!.y;
+    await dock.evaluate(el => {
+      const sample = () => {
+        if (getComputedStyle(el).transform !== "none") el.setAttribute("data-moved", "true");
+        if (!el.hasAttribute("data-moved") && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+          requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
     await send(original, "D2114");
+    if (!await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches))
+      await expect(dock).toHaveAttribute("data-moved", "true");
+    await expect(page.locator(".menu-result")).toBeVisible();
+    await expect.poll(async () => (await dock.boundingBox())!.y).toBeGreaterThan(startY + 80);
     expect(await view()).toMatchObject({
       cart: { rules: { spend: 299, minutes: 30 } },
       items: [],
@@ -207,7 +222,9 @@ for (const width of [390, 1440])
         items: [{ id: "D2114", quantity: 2 }],
       });
       await page.reload();
-      await send("No", "dismissed");
+      await page.getByRole("button", {name: "Decline"}).click();
+      await expect(page.locator(".reply").last()).toContainText("dismissed");
+      await expect(page.getByText("Send message")).toBeEnabled();
       expect((await view()).orders).toHaveLength(0);
     }
     await send("Swap one for something less spicy", "Masala Dosa (Large)");
@@ -225,13 +242,16 @@ for (const width of [390, 1440])
     });
     expect(edit.ok()).toBeTruthy();
     await expect(page.locator(".total")).toContainText("272", {timeout:10000});
+    await expect(page.getByRole("button", {name: "Yes, place order"})).toHaveCount(0);
     await send("yes", "fresh preview");
     await expect(page.locator(".cart")).not.toContainText("Order ID");
     await send("Make it two", "₹544");
     await send("Preview my cart", "Over your default");
     await page.reload();
     const request = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/genie"));
-    await send("yes", "PLACED");
+    await page.getByRole("button", {name: "Yes, place order"}).click();
+    await expect(page.locator(".order-result").last()).toContainText("PLACED");
+    await expect(page.getByText("Send message")).toBeEnabled();
     const duplicate = await page.request.post("/api/genie", {
       headers: { origin: "http://127.0.0.1:3174" },
       data: (await request).postDataJSON(),
@@ -260,6 +280,7 @@ for (const width of [390, 1440])
     expect((await view()).items).toMatchObject([{ id: "D2118", quantity: 8 }]);
     if (width === 1440) await send("Preview my cart", "₹2176");
     await send("yes", "second time");
+    await expect(page.getByRole("button", {name: "Yes, confirm again"})).toBeVisible();
     await send("No, rehne do", "dismissed");
     await send("provider down", "interrupted");
     await expect(page.locator(".total")).toContainText("2176");
@@ -302,6 +323,9 @@ for (const width of [390, 1440]) {
     expect(contexts.get("Aur batao")?.receipt?.total).toBe(544);
     await send("maybe later", "Which dish");
     await send("Preview my cart", "Reply yes");
+    await expect(page.locator(".preview-result")).toContainText("₹544");
+    await page.screenshot({path: test.info().outputPath("preview.png"), animations: "disabled"});
+    await expect(page.getByRole("button", {name: "Yes, place order"})).toBeInViewport();
     await send("Tell me a joke", "Hi from Groq!");
     await send("yes", "fresh preview");
     await send("bye", "interrupted");

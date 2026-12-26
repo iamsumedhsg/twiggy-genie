@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   color-scheme: dark;
   --bg: #17120f;
   --panel: #201a17;
@@ -229,27 +229,93 @@ footer { padding-bottom: 40px }
 }
 #discover .actions select { width: auto; margin: 0 }
 
-.conversation {
-  margin: auto 5vw auto max(136px,14vw); min-height: 100dvh;
-  display: grid; gap: 3vw; grid-template-columns: minmax(0,1fr) minmax(260px,30%);
-  align-content: center; align-items: start; padding-block: 5vh;
+.conversation { padding-inline: max(136px, 8vw) 5vw; height: 100dvh }
+.conversation .composer {
+  width: min(100%, 740px); height: 100%; margin: auto; display: flex;
+  flex-direction: column; justify-content: center; padding-block: 22px 26px;
 }
-.conversation .composer { width: 100%; max-width: 760px; margin: auto }
-.conversation h1 { font-size: clamp(24px,2.6vw,36px) }
-.conversation .cart { margin: 0; width: 100% }
-.conversation .cart h2 { font-size: 24px; margin-bottom: 16px }
-.conversation .cost { margin-block: 12px }
-.thread { max-height: 49dvh; overflow-y: auto; padding-inline: 4px; margin-bottom: 18px }
-.thread > p { text-align: center }
-.thread article { margin-bottom: 18px }
-.thread .question { margin-left: auto; max-width: 85%; width: fit-content; background: var(--raised);
-  padding: 10px 16px; border-radius: 18px 18px 4px 18px; color: var(--text); white-space: pre-wrap }
-.thread small { display: block; font: 12px/1.7 var(--mono) }
-.thread summary { font-size: 13px; margin-block: 8px }
+.intro { text-align: center; margin-bottom: 28px }
+.intro h1 { margin: 0; font-size: clamp(26px, 3vw, 40px) }
+.intro p { margin: 12px auto 0; text-wrap: balance }
+.conversation .composer a { gap: 6px; font-size: 14px }
+.chat-head,.card-row,.dish-meta,.byline,.result-card h3,.result-card small,.cart summary,.limits {
+  display: flex; align-items: center; gap: 8px;
+}
+.chat-head,.card-row { justify-content: space-between }
+.chat-head { padding: 2px 4px 16px; border-bottom: 1px solid #ffffff14 }
+.chat-head h1 { margin: 0; font-size: 24px; gap: 8px }
+.conversation .chat-head a,.conversation .cart a { margin: 0 }
+.thread { flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent; padding: 0 12px 0 4px; overflow-anchor: none }
+.thread article { padding: 24px 0 12px }
+.thread .question { margin: 0 0 22px auto; max-width: 85%; width: fit-content; background: var(--raised);
+  padding: 11px 17px; border-radius: 18px 18px 4px 18px; color: var(--text); white-space: pre-wrap }
+.byline { color: var(--amber); font: 650 16px var(--display); margin-bottom: 8px }
+.thread details { margin: 0 0 10px; color: var(--sub) }
+.thread details small { display: block; font: 12px/1.7 var(--mono) }
+.thread summary { color: var(--sub); font-size: 13px }
 .reply { white-space: pre-wrap; line-height: 1.65 }
-@media(max-width:1000px) {
-  .conversation { grid-template-columns: minmax(0,1fr); gap: 24px; min-height: 0; padding-block: 24px }
-  .conversation .cart { margin: auto; max-width: 760px }
-  .thread { max-height: 40dvh }
+.result-card { max-width: 540px; border-radius: 18px; border: 1px solid var(--line);
+  background: var(--panel); padding: 18px 20px; white-space: normal; font-variant-numeric: tabular-nums }
+.result-card h3 { font-size: 18px; margin: 0; line-height: 1.25 }
+.result-card strong { color: var(--amber); font-size: 17px }
+.result-card small { font-size: 13px; gap: 5px }
+.result-card svg { flex-shrink: 0 }
+.card-row > :last-child { flex-shrink: 0 }
+.pick + .pick { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px }
+.pick .card-row + .card-row { margin-block: 5px }
+.dish-meta { font-size: 13px; color: var(--sub); gap: 5px; flex-wrap: wrap }
+.dish-meta span { text-transform: capitalize }
+.dish-meta svg { margin-left: 6px }
+.dish-meta code { margin-left: auto; font-size: 12px }
+.pick > small { margin-top: 6px }
+.basket-line { margin-top: 10px; color: var(--sub) }
+.basket-line b { font-weight: 500 }
+.receipt-total { border-top: 1px dashed var(--line); margin-top: 12px; padding-top: 10px; font-weight: 600 }
+.preview-result { border-color: #97683e }
+.preview-result > small { margin-top: 8px }
+.warning { color: #ffca89; background: #ffb87212; padding: 8px 12px; border-radius: 9px; margin: 10px 0 0 }
+.card-note { white-space: pre-wrap; margin: 10px 0 0; font-size: 14px }
+.consent { margin: 12px 0 4px }
+.order-result strong { font-size: 13px; color: var(--green) }
+.order-path { display: flex; gap: 4px; margin: 16px 0 10px }
+.order-path span { height: 4px; flex: 1; background: var(--line); border-radius: 4px }
+.order-path .reached { background: var(--green) }
+.dock { flex: none; background: #241e1b; border: 1px solid var(--line); border-radius: 22px;
+  box-shadow: 0 14px 36px #0002; padding: 0 18px 14px }
+.active .dock { margin-top: 12px }
+.dock:focus-within { border-color: #ad7c51 }
+.dock fieldset { box-shadow: none; background: none; padding: 14px 0 0; border: none }
+.composer .dock textarea { margin: 0 0 8px; font-size: 17px; line-height: 1.4 }
+.dock textarea:focus-visible { outline: none }
+.conversation .cart { margin: 0; border-bottom: 1px solid #ffffff14; font-size: 14px }
+.conversation .cart details { margin: 0 }
+.cart summary { padding-block: 11px; color: var(--sub); list-style: none }
+.cart summary::-webkit-details-marker { display: none }
+.cart summary .total { margin: 0; padding: 0; border: 0; color: var(--text); font-size: 14px }
+.expand-cart { margin-left: auto }
+.cart details[open] .expand-cart { transform: rotate(180deg) }
+.cart-body { max-height: 18dvh; overflow-y: auto; padding: 0 4px 10px; display: grid; gap: 8px }
+.cart-body a { justify-self: start }
+.limits { flex-wrap: wrap; font-size: 12px; color: var(--sub); padding-bottom: 10px; gap: 4px 14px }
+.conversation .limits a { font-size: inherit }
+@media(max-width:800px) {
+  .conversation { height: 100%; padding-inline: 4vw }
+  .conversation .composer { padding-block: 12px 6px }
+  .chat-head { padding-bottom: 10px }
+  .chat-head h1 { font-size: 21px }
+  .thread { padding-right: 4px }
+  .result-card { padding: 14px }
+  .result-card h3 { font-size: 16px }
+  .dock { padding: 0 12px 10px; border-radius: 18px }
+  .composer .dock fieldset { padding: 10px 0 0 }
+  .composer .dock textarea { font-size: 16px }
+  .cart summary { padding-block: 8px }
+  .consent button { min-height: 42px }
 }
-@media(max-width:800px) { .conversation { margin-inline: 4vw } }
+@media(max-height:540px) {
+  .conversation .composer { padding-block: 4px }
+  .composer .dock textarea { height: 24px }
+  .chat-head,.intro p { display: none }
+  .dock { max-height: 54dvh; overflow-y: auto }
+}
