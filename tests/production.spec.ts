@@ -14,6 +14,7 @@ test("production saves an edit across separate browser sessions", async ({ page,
   await page.getByText("Save profile").click();
   await expect(page).toHaveURL(/genie$/);
   await page.goto("/profile");
+  await page.getByRole("button", { name: "Edit profile" }).click();
   await page.getByLabel("Default budget").fill("575");
   await page.getByLabel("Allergens").fill("nuts, sesame");
   await page.getByText("Save profile").click();
@@ -30,6 +31,7 @@ test("production saves an edit across separate browser sessions", async ({ page,
     await fresh.getByRole("button", {name: "Log in"}).click();
     await expect(fresh).toHaveURL(/genie$/);
     await fresh.goto("/profile");
+    await fresh.getByRole("button", { name: "Edit profile" }).click();
     await expect(fresh.getByLabel("Default budget")).toHaveValue("575");
     await expect(fresh.getByLabel("Allergens")).toHaveValue("peanut, tree_nut, sesame");
     await expect(fresh.getByText(/cannot check for sesame/)).toBeVisible();

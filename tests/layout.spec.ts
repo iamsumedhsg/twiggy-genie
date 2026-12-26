@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 for (const width of [390, 1440]) {
-  test("Pantry navigation and menu paging at " + width, async ({ page }, info) => {
+  test("Twiggy navigation and menu paging at " + width, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     async function capture(name: string) {
       await page.evaluate(() => document.fonts.ready);
@@ -25,10 +25,12 @@ for (const width of [390, 1440]) {
     await expect(page.locator(".venue").first()).toContainText("Delhi");
     await page.getByRole("link", { name: "Set up profile" }).click();
     await expect(page.getByLabel("Diet")).toHaveValue("");
+    await capture("setup");
     await page.getByLabel("Diet").selectOption("veg");
     await page.getByLabel("Default budget").fill("500");
     await page.getByText("Save profile").click();
     await expect(page.getByLabel("Message", { exact: true })).toBeDisabled();
+    await expect(page.getByRole("heading", { name: "Start a chat with Genie" })).toBeVisible();
     await capture("chat");
     await page.getByRole("link", { name: "Discover" }).click();
     const first = page.locator(".restaurant").first();
@@ -44,7 +46,12 @@ for (const width of [390, 1440]) {
     await expect(page.getByText("Your cart is empty.")).toBeInViewport();
     await page.getByRole("link", { name: "Profile" }).click();
     await expect(page.getByText("Recent orders")).toBeVisible();
+    await expect(page).toHaveTitle("Twiggy");
     await capture("profile");
+    await page.getByRole("button", { name: "Edit profile" }).click();
+    await page.getByLabel("Default budget").fill("750");
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.locator(".profile-summary")).toContainText("₹500");
     await page.getByRole("link", { name: "Chat" }).click();
     await expect(page.getByText("Send message")).toBeInViewport();
   });

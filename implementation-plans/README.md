@@ -20,6 +20,8 @@ Run `npm.cmd ci`, `npm.cmd run typecheck`, `npm.cmd run build`, then `$env:BROWS
 
 Navigation follow-up on 2026-12-26: /genie, /discover and /profile now open independently after sign-up. The first Playwright process exited during startup. Repeating the isolated suite passed all 13 tests, including browsing Delhi before saving a profile at both widths. Typecheck and production build passed.
 
+Twiggy profile follow-up on 2026-12-26: view saved settings, edit a budget and cancel, then verify the original amount. New accounts still see the setup form. The suite checks Twiggy branding and the Genie heading. Both widths passed the local checks above after restoring the original diet option values.
+
 ### Branch and handoff checks
 
 1. **Save the existing foundation.** After the owner commits the verified foundation on `main`, use `git branch phase/01-foundation <initial-commit>` to preserve that exact version. Verify both refs with `git rev-parse`. Completed locally at `a409909`.

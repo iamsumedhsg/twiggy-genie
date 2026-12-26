@@ -132,26 +132,65 @@ footer { padding-bottom: 40px }
 .account .panel { text-align: left }
 .account h2,.settings h2 { font-size: 24px; margin-bottom: 14px }
 .account button { width: 100% }
-.settings { padding: 7svh 0 }
-.columns { margin-top: 20px; display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px }
-.columns > * { min-width: 0 }
-.identity { gap: 16px; color: var(--sub); margin-bottom: 20px }
-.identity h2 { color: var(--text); margin-bottom: 4px }
-.identity span {
-  background: var(--green); color: #01391c; border-radius: 50%; display: grid;
-  place-content: center; width: 82px; height: 82px; flex: none; font: 700 36px var(--display);
+.settings { padding: 7svh 0; max-width: 1240px }
+.settings .heading {
+  display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px;
+  padding: 20px 26px; margin-bottom: 24px;
 }
-.preferences form,.preferences > h3 { margin-left: 8% }
-.settings p { font-size: 14px }
-.side { display: flex; flex-direction: column; gap: 20px }
-.orders { flex: 1; max-height: 50svh; overflow: auto }
+.settings .wordmark { color: var(--amber); justify-content: start }
+.settings h1 { font-size: clamp(22px, 2.1vw, 30px) }
+.settings h2,.settings h3,.profile-summary dt,.empty-orders a,.order-line {
+  display: flex; align-items: center; gap: 10px;
+}
+.settings h2 svg,.preferences h3 svg { color: var(--amber); flex: none }
+.settings p { font-size: 14px; margin: 10px 0 16px }
+.columns { display: grid; grid-template-columns: 1.28fr 1fr; gap: 24px }
+.columns > *,.identity > div { min-width: 0 }
+.preferences { padding: clamp(24px, 2.5vw, 40px) }
+.identity { gap: 20px; color: var(--sub); font-size: 14px }
+.identity h2 { color: var(--text); margin-bottom: 4px; font-size: 28px }
+.identity span {
+  --diameter: clamp(96px, 9vw, 128px);
+  position: relative; border-radius: 50%; display: grid; place-content: center;
+  width: var(--diameter); height: var(--diameter); flex: none;
+  color: #b6edc2; background: #1e5030; border: 2px solid #8dc199;
+  box-shadow: 0 0 0 7px var(--panel); font: 700 48px var(--display);
+}
+.profile-summary {
+  margin: -22px 0 0 13%; background: #241e1b; border: 1px solid var(--line);
+  border-radius: 20px; padding: 22px 26px 26px;
+}
+.profile-summary dl { margin: 0 0 24px }
+.profile-summary dl > div { padding-block: 14px; border-bottom: 1px solid var(--line) }
+.profile-summary dt { font-size: 14px; color: var(--sub) }
+.profile-summary dt svg,.preferences h3 svg { width: 18px; height: 18px; color: var(--amber) }
+.profile-summary dd { margin: 4px 0 0 28px; font-size: 17px; font-weight: 550 }
+.profile-summary dd span {
+  display: inline-block; border-radius: 20px; background: #544435; color: #ffe2c6;
+  padding: 3px 10px; margin: 3px 6px 0 0; font-size: 14px;
+}
+.preferences h3 { margin-top: 20px }
+.preferences textarea { resize: vertical }
+.preference-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+.preference-pair label { min-width: 0 }
+.side { display: flex; flex-direction: column; gap: 24px }
+.developer input,.order-line b { font: 500 13px var(--mono) }
+.developer code { user-select: all; color: var(--green) }
+.orders { flex: 1; min-height: 245px; max-height: 50svh; overflow-y: auto }
+.empty-orders { display: grid; justify-items: center; gap: 12px; padding: 26px 0 }
+.empty-orders > svg { color: var(--sub) }
+.empty-orders strong { font: 600 20px var(--display) }
+.empty-orders a { text-decoration: none }
+.empty-orders a:hover { text-decoration: underline }
+.order-line { justify-content: space-between; margin-bottom: 6px }
+.orders article > small { display: block; margin-block: 6px }
 @media(max-width:1100px) {
   .restaurant { grid-template-columns: repeat(3,minmax(0,1fr)); padding: 16px; gap: 10px }
   .venue { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
   .venue h3,.venue p { margin: 0 }
   .pager { margin-left: auto }
   .food { padding-inline: 10px }
-  .preferences form,.preferences > h3 { margin-left: 0 }
+  .settings { max-width: 740px }
   .columns { grid-template-columns: 1fr }
 }
 @media(max-width:800px) {
@@ -168,14 +207,23 @@ footer { padding-bottom: 40px }
   .settings,.kitchen,footer { margin-inline: 4vw }
   .settings,footer { padding-bottom: 32px }
   .heading h1,.heading h2 { font-size: 24px }
-  .heading span { order: 3; width: 100% }
+  #discover .heading span { order: 3; width: 100% }
   .heading a,.search button { padding: 10px }
   .results { height: auto; padding: 0 }
 
   .restaurant { grid-template-columns: 1fr; padding-bottom: 16px; margin-bottom: 18px }
   .food { margin: 16px 0 0; min-height: 0; padding: 22px 14px 12px }
   .feedback:not(:empty) { margin-inline: 4vw }
-  .settings { padding-top: 24px }
+  .settings { padding-top: 20px }
+  .settings .heading { grid-template-columns: 1fr auto; padding: 16px; margin-bottom: 16px }
+  .settings h1 { grid-area: 2/1/3/-1; font-size: 22px }
+  .settings h2 { font-size: 22px }
+  .identity { gap: 14px }
+  .identity span { --diameter: 76px; font-size: 32px }
+  .profile-summary { margin: 16px 0 0; padding: 4px 16px 16px }
+  .profile-summary button { width: 100% }
+  .side,.columns { gap: 16px }
+  .settings button { padding: 10px 12px }
   #discover { padding-top: 20px }
   .feedback:not(:empty) { top: 0 }
 }

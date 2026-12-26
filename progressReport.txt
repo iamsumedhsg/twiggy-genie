@@ -1,10 +1,10 @@
 Twiggy Genie progress report
 
 Current status
-Navigation fix on ui/pantry-layout, based on local main cb5aabc. No phase advancement or deployment.
+Twiggy profile redesign on ui/pantry-layout, based on local main cb5aabc. No phase advancement or deployment.
 
 Frontend progress
-Pantry chat shell (disabled), restaurant discovery, settings, orders and account styling are ready for review. Cart and checkout remain available in Discover.
+Twiggy branding, the disabled Genie chat shell, restaurant discovery, profile summary and editing, developer options and orders are ready for review. Cart and checkout remain available in Discover.
 
 Verification and blockers
 Typecheck, production build and all 13 local tests passed using disposable PostgreSQL and Edge. No UI blocker.
@@ -81,3 +81,9 @@ Changes: Removed the new-account redirect loop. Signed-in users can open /genie 
 Checks: npm.cmd run typecheck and npm.cmd run build passed. First Playwright process exited during startup. Repeated BROWSER_CHANNEL=msedge node scripts/test-database.mjs --accounts with a fresh isolated database. All 13 tests passed, including new-account navigation and city changes at 390 and 1440 px.
 Blockers: None locally. Chat stays disabled.
 Next: Review locally before integration.
+
+2026-12-26 | Twiggy profile and Genie naming
+Changes: Revisited the settings sketch and HTML. Updated app branding to Twiggy and chat agent to Genie. Added a saved profile summary with an initial avatar, edit and cancel, compact first-time preferences, MCP guidance, restaurant totals and an empty order link.
+Checks: A first checkout timed out because the readable diet labels replaced the underlying option values. Restored the original values. npm.cmd run typecheck, npm.cmd run build and BROWSER_CHANNEL=msedge node scripts/test-database.mjs --accounts passed all 13 tests. Reviewed setup and profile screenshots at 390 and 1440 px and scoped the mobile city label style to Discover.
+Blockers: None locally. No production changes.
+Next: Review the updated /profile and /genie screens before integration.

@@ -38,6 +38,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByText("Preview order")).toBeDisabled();
     await fits();
     await page.getByRole("link", { name: "Profile" }).click();
+    await page.getByRole("button", { name: "Edit profile" }).click();
     await page.getByLabel("Delivery address").fill("Park Road");
     await page.getByLabel("Latitude").fill("12.99");
     await page.getByLabel("Longitude").fill("77.59");
@@ -61,6 +62,9 @@ for (const width of [390, 1440]) {
     await account(fresh, email, false);
     await fresh.goto("/profile");
     await fresh.reload();
+    await expect(fresh.locator(".profile-summary")).toContainText("Lake Road");
+    await expect(fresh.getByText(/cannot check for sesame/)).toBeVisible();
+    await fresh.getByRole("button", { name: "Edit profile" }).click();
     await expect(fresh.getByLabel("Delivery address")).toHaveValue("Lake Road");
     await expect(fresh.getByText(/cannot check for sesame/)).toBeVisible();
     await fresh.getByText("Reveal token").click();

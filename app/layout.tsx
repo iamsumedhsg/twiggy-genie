@@ -6,7 +6,7 @@ import "@fontsource-variable/spline-sans";
 import "@fontsource/fira-code/500.css";
 import "./style.css";
 
-export const metadata: Metadata = { title: "Twiggy Genie", description: "Your food ordering assistant" };
+export const metadata: Metadata = { title: "Twiggy", description: "Discover restaurants and order food with Genie, your Twiggy assistant." };
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const owner = await currentUser();
