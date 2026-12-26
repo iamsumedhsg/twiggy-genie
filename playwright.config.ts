@@ -16,6 +16,14 @@ export default defineConfig({
     channel: process.env.BROWSER_CHANNEL,
   },
   webServer: live ? undefined : {
+    env: {
+      GROQ_API_KEY: "fixture-groq", GROQ_MODEL: "casual-fixture",
+      GROQ_BASE_URL: "http://127.0.0.1:3176/groq",
+      AICREDITS_API_KEY: "fixture", AICREDITS_MODEL: "fixture",
+      AICREDITS_BASE_URL: "http://127.0.0.1:3176/v1", AICREDITS_EXTRACT_MODEL: "fixture-mini",
+      AICREDITS_CAP_INR: "10", AICREDITS_INPUT_INR: "1", AICREDITS_OUTPUT_INR: "1",
+      AICREDITS_EXTRACT_INPUT_INR: "1", AICREDITS_EXTRACT_OUTPUT_INR: "1",
+    },
     command: "node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3174",
     url: "http://127.0.0.1:3174/login",
   },

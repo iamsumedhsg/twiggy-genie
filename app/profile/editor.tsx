@@ -6,13 +6,15 @@ import { useRequest } from "../request";
 
 const dietNames = { veg: "Vegetarian", nonveg: "Non-vegetarian", jain: "Jain", eggetarian: "Eggetarian" };
 
-export default function Editor({ profile, email }: { profile?: Profile; email: string }) {
-  const [editing, setEditing] = useState(!profile);
+export default function Editor({ profile, email, review }: { profile?: Profile; email: string; review?: Profile }) {
+  const [editing, setEditing] = useState(!profile || !!review);
+  const [suggested, setSuggested] = useState(review);
   return <section className="panel preferences">
     <div className="identity">
       <span aria-hidden>{email.slice(0, 1).toUpperCase()}</span>
       <div><h2>Your profile</h2>{email}</div>
     </div>
+    {suggested && <p>Review the restrictions from your cart. Save your profile to keep them on your account.</p>}
     {profile && !editing ? <div className="profile-summary">
       <dl>
         <div><dt><Leaf/>Diet</dt><dd>{dietNames[profile.diet]}</dd></div>
@@ -28,7 +30,7 @@ export default function Editor({ profile, email }: { profile?: Profile; email: s
         </div>
       </dl>
       <button onClick={() => setEditing(true)}><Pencil size={16} aria-hidden/>Edit profile</button>
-    </div> : <ProfileForm profile={profile} cancel={() => setEditing(false)} />}
+    </div> : <ProfileForm profile={suggested ?? profile} cancel={() => { setSuggested(undefined); setEditing(false); }} />}
   </section>;
 }
 

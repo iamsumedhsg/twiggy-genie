@@ -26,6 +26,7 @@ const items = z.array(dish.extend({ quantity: z.int() }));
 const menu = z.object({ menu: z.array(z.object({ id: z.string(), items: z.array(dish) })) });
 const totals = z.object({ items, total: z.number(), eta: z.number() });
 const cart = totals.extend({
+  latestOrder: z.uuid().optional(),
   version: z.int(),
   rules: z.object({
     diets: z.array(z.string()),
@@ -52,9 +53,9 @@ const orderId = z.strictObject({ order: z.uuid() });
 function definitions(sql: Sql, owner: string) {
   const run = (input: Command) => commerce(sql, owner, input);
   async function current() {
-    const { cart, items, total, eta } = await run({ action: "view" });
+    const { cart, items, total, eta, orders } = await run({ action: "view" });
     if (!cart) throw Error("Missing cart");
-    return { ...cart, items, total, eta };
+    return { ...cart, items, total, eta, latestOrder: orders?.[0]?.id };
   }
   function tool<T extends z.ZodObject>(
     name: string,
@@ -85,11 +86,13 @@ function definitions(sql: Sql, owner: string) {
     tool(
       "search_restaurants",
       "Find open restaurants and eligible single dishes by city (defaults to profile), cuisine, text or dish ID, spice 0–5 and rating 0–5. maxPrice and maxEta filter this search only. Supply constraints for stated cart limits (inclusive spend and minutes, null clears only on explicit user change), diet and allergens (additive). Constraints persist across clients and orders. Omit to retain.",
-      filters.omit({ open: true }).extend({ constraints: constraints.optional() }),
+      filters
+        .omit({ open: true })
+        .extend({ constraints: constraints.optional(), version: z.int().nonnegative().optional() }),
       menu,
-      async ({ constraints, ...filters }) => {
+      async ({ constraints, version, ...filters }) => {
         if (constraints)
-          await run({ action: "restrict", version: (await current()).version, ...constraints });
+          await run({ action: "restrict", version: version ?? (await current()).version, ...constraints });
         return run({ action: "search", filters: { ...filters, open: true }, eligible: true });
       },
     ),
@@ -113,15 +116,23 @@ function definitions(sql: Sql, owner: string) {
     ),
     tool(
       "add_to_cart",
-      "Edit one dish by id (e.g. D0001) from a single restaurant. Default add increments by quantity (default 1). set replaces quantity, set 0 removes. Supply the last seen version to reject stale edits.",
+      "Edit one dish by id (e.g. D0001). Default add increments by quantity (default 1). set replaces quantity, set 0 removes. With add, replace specifies an existing dish ID to swap out in equal quantity atomically. Supply the last seen version to reject stale edits.",
       edit.extend({
         quantity: edit.shape.quantity.optional(),
         operation: z.enum(["add", "set"]).optional(),
+        replace: edit.shape.id.optional(),
         version: z.int().nonnegative().optional(),
       }),
       cart,
-      async ({ id, operation = "add", quantity = 1, version }) => {
+      async ({ id, operation = "add", quantity = 1, version, replace }) => {
         const before = await current();
+        const changes = [];
+        if (replace) {
+          const source = before.items.find((i) => i.id === replace);
+          if (operation !== "add" || replace === id || !source || quantity > source.quantity)
+            throw new Refusal("swap", "Check the dish and quantity to replace.");
+          changes.push({ id: replace, quantity: source.quantity - quantity });
+        }
         if (operation === "add") {
           if (!quantity) throw new Refusal("quantity", "Add at least one or use set to remove.");
           quantity += before.items.find((i) => i.id === id)?.quantity ?? 0;
@@ -129,18 +140,19 @@ function definitions(sql: Sql, owner: string) {
         const { summary, version: next } = await run({
           action: "edit",
           version: version ?? before.version,
-          changes: [{ id, quantity }],
+          changes: [...changes, { id, quantity }],
         });
         return { ...summary, version: next, rules: before.rules };
       },
     ),
     tool(
       "preview_order",
-      "Review the current cart. Show summary including warnings, delivery and total. Ask for explicit consent. Replaces previous confirmation and expires in ten minutes.",
-      z.strictObject({}),
-      receipt,
-      async () => {
-        const result = await run({ action: "preview", version: (await current()).version });
+      "Review the current cart. Show summary including warnings, delivery and total. Ask for explicit consent. Replaces previous confirmation and expires in ten minutes. To dismiss a preview send its ID as decline.",
+      z.strictObject({ decline: z.uuid().optional(), version: z.int().nonnegative().optional() }),
+      receipt.partial().extend({ declined: z.boolean().optional() }),
+      async ({ decline, version }) => {
+        if (decline) return run({ action: "decline", confirmation: decline });
+        const result = await run({ action: "preview", version: version ?? (await current()).version });
         return { ...result, expires: result.expires?.toISOString() };
       },
     ),

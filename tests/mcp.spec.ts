@@ -18,7 +18,8 @@ for (const width of [390, 1440])
     await expect(page.getByLabel("Server URL")).toHaveValue(baseURL + "/mcp");
     await page.getByText("Reveal token").click();
     const token = await page.locator("code").innerText();
-    await page.goto("/discover");
+    await page.goto("/genie");
+    await expect(page.getByLabel("Message", { exact: true })).toBeEnabled();
     const transport = new StreamableHTTPClientTransport(new URL("/mcp", baseURL), {
       requestInit: { headers: { Authorization: "Bearer " + token } },
     });
@@ -28,6 +29,10 @@ for (const width of [390, 1440])
       const call = async (name: string, args = {}) =>
         (await client.callTool({ name, arguments: args })).structuredContent!;
       await call("add_to_cart", { id: "D2114", quantity: 2 });
+      await expect(page.locator(".cart")).toContainText("2 × Mysore Masala Dosa", {timeout: 12000});
+      await expect(page.locator(".total")).toContainText("544");
+      await expect(page.locator(".thread article")).toHaveCount(0);
+      await page.goto("/discover");
       await page.getByRole("button", { name: "Refresh" }).click();
       await expect(page.getByLabel("Quantity")).toHaveValue("2");
       await expect(page.locator(".total")).toContainText("544");

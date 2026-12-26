@@ -7,13 +7,20 @@ import { commerce } from "../../lib/commerce";
 import { Logout } from "../request";
 import Editor, { TokenPanel } from "./editor";
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: PageProps<"/profile">) {
   const owner = await currentUser();
   if (!owner) redirect("/login");
   const [profile] = await database()<Profile[]>`SELECT city,address,lat,lng,diet,budget,allergens,unsupported
     FROM profiles WHERE owner = ${owner}`;
   const [user] = await database()`SELECT email FROM users WHERE id = ${owner}`;
   const view = profile && await commerce(database(), owner, { action: "view" });
+  const rules = (await searchParams).review === "limits" ? view?.cart?.rules : undefined;
+  const review = rules && profile ? {
+    ...profile,
+    allergens: [...new Set([...profile.allergens, ...rules.allergens])],
+    diet: (["jain", "veg", "eggetarian", "nonveg"] as const)
+      .find(d => d === profile.diet || rules.diets.includes(d)) ?? profile.diet,
+  } : undefined;
   return <div className="settings">
     <div className="heading">
       <span className="wordmark"><Soup aria-hidden/>Twiggy</span>
@@ -22,7 +29,7 @@ export default async function ProfilePage() {
     </div>
     {!profile && <p>Browse restaurants now or save your diet and budget below to start ordering.</p>}
     <div className="columns">
-      <Editor profile={profile} email={user.email ?? "Twiggy"} />
+      <Editor profile={profile} review={review} email={user.email ?? "Twiggy"} />
       <div className="side">
         {profile ? <TokenPanel /> : <section className="panel">
           <h2><CodeXml aria-hidden/>Developer options</h2>

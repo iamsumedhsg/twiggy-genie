@@ -1,6 +1,12 @@
 # Twiggy Genie
 
-[Create an account](https://twiggy-genie-iota-tawny.vercel.app/signup), save a profile and open Genie for manual checkout. Chat is disabled through Phase 04.
+Create an account at `/signup`, save a profile and open `/genie` for chat or `/discover` for manual checkout. This revision is local. The hosted deployment is paused.
+
+## Genie chat
+
+Configure the model URLs, IDs and private keys shown in `.env.example` in `.env.local`. Groq handles recognized social messages without tools. The server routes mixed messages, follow-ups and unknown phrases to the commerce handler. Muse Ember via AICredits proposes an action and extracts restrictions. Server code validates both, runs the same eight MCP tools as an authenticated external client and formats results. Direct consent replies and certain cart reads are handled deterministically.
+
+Both paths share the current cart and four recent exchanges from the signed-in session. The UI restores up to 30 turns. Conversation context expires after 30 minutes of inactivity. The cart persists. A new topic invalidates chat consent. Try “Hi Genie”, “Order something spicy under 300”, then “Add it”. Changes made from another client appear within the next visible-page poll.
 
 ## Connect an MCP client
 
@@ -22,6 +28,6 @@ Start `npx @modelcontextprotocol/inspector@2.13.0`. Connect through Inspector's 
 
 ## Local setup
 
-Use Node 24 and npm 11. Run `npm ci`. Configure server-only DATABASE_URL for an isolated PostgreSQL database and TOKEN_KEY as 32 random bytes in hex in .env.local. Run `npm run db:migrate`, `npm run db:seed`, `npm run db:check`, `npm run typecheck`, `npm run build`, then `npm start`. Start at /signup. No model key is needed.
+Use Node 24 and npm 11. Run `npm ci`. Configure server-only DATABASE_URL for an isolated PostgreSQL database and TOKEN_KEY as 32 random bytes in hex in .env.local. Run `npm run db:migrate`, `npm run db:seed`, `npm run db:check`, `npm run typecheck`, `npm run build`, then `npm start`. Start at /signup. Local browser tests use fixture providers on port 3176 and require no model keys.
 
 For automated local checks, unset TWIGGY_LIVE_SMOKE, set BROWSER_CHANNEL to msedge on Windows and run `node scripts/test-database.mjs --accounts` after building. The harness supplies temporary credentials, uses disposable PostgreSQL on port 55432, and starts Next on 3174. Never target a shared database with destructive tests.

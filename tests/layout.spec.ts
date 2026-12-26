@@ -29,7 +29,7 @@ for (const width of [390, 1440]) {
     await page.getByLabel("Diet").selectOption("veg");
     await page.getByLabel("Default budget").fill("500");
     await page.getByText("Save profile").click();
-    await expect(page.getByLabel("Message", { exact: true })).toBeDisabled();
+    await expect(page.getByLabel("Message", { exact: true })).toBeEnabled();
     await expect(page.getByRole("heading", { name: "Start a chat with Genie" })).toBeVisible();
     await capture("chat");
     await page.getByRole("link", { name: "Discover" }).click();

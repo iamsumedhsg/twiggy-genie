@@ -228,3 +228,28 @@ footer { padding-bottom: 40px }
   .feedback:not(:empty) { top: 0 }
 }
 #discover .actions select { width: auto; margin: 0 }
+
+.conversation {
+  margin: auto 5vw auto max(136px,14vw); min-height: 100dvh;
+  display: grid; gap: 3vw; grid-template-columns: minmax(0,1fr) minmax(260px,30%);
+  align-content: center; align-items: start; padding-block: 5vh;
+}
+.conversation .composer { width: 100%; max-width: 760px; margin: auto }
+.conversation h1 { font-size: clamp(24px,2.6vw,36px) }
+.conversation .cart { margin: 0; width: 100% }
+.conversation .cart h2 { font-size: 24px; margin-bottom: 16px }
+.conversation .cost { margin-block: 12px }
+.thread { max-height: 49dvh; overflow-y: auto; padding-inline: 4px; margin-bottom: 18px }
+.thread > p { text-align: center }
+.thread article { margin-bottom: 18px }
+.thread .question { margin-left: auto; max-width: 85%; width: fit-content; background: var(--raised);
+  padding: 10px 16px; border-radius: 18px 18px 4px 18px; color: var(--text); white-space: pre-wrap }
+.thread small { display: block; font: 12px/1.7 var(--mono) }
+.thread summary { font-size: 13px; margin-block: 8px }
+.reply { white-space: pre-wrap; line-height: 1.65 }
+@media(max-width:1000px) {
+  .conversation { grid-template-columns: minmax(0,1fr); gap: 24px; min-height: 0; padding-block: 24px }
+  .conversation .cart { margin: auto; max-width: 760px }
+  .thread { max-height: 40dvh }
+}
+@media(max-width:800px) { .conversation { margin-inline: 4vw } }

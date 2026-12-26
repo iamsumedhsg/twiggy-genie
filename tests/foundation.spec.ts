@@ -32,7 +32,7 @@ for (const width of [390, 1440]) {
     await expect(page.locator(":invalid").first()).toBeVisible();
     await page.getByLabel("Default budget").fill("500");
     await page.getByText("Save profile").click();
-    await expect(page.getByText("Send message")).toBeDisabled();
+    await expect(page.getByText("Send message")).toBeEnabled();
     await page.getByRole("link", { name: "Discover" }).click();
     await expect(page.getByText("Your cart is empty.")).toBeVisible();
     await expect(page.getByText("Preview order")).toBeDisabled();
