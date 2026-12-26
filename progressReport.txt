@@ -1,13 +1,13 @@
 Twiggy Genie progress report
 
 Current status
-Phases 01 through 08 complete. Local Genie fixes are on fix/genie-cart-regressions from 56c60f4, including the earlier location and review changes. Production remains at e821956.
+Phases 01 through 08 complete. The local cart and allergy follow-up is verified at 0e97479 on fix/genie-cart-regressions. The last recorded Production revision is e821956.
 
 Frontend progress
-Genie reports remaining budget and delivery time, suggests eligible replacements without editing the cart, and distinguishes an explicit add from checkout. A refused quantity returns to its saved value. A newer cart retires the old refusal. City-centre corrections and Profile guidance remain available.
+Genie shows the cart, balance and ETA without saving advice filters. A rejected quantity resets even if a focus refresh overlaps recovery. Newer carts retire old refusals. Named dish IDs receive live menu checks for dairy. The same chat can recover from a verified false dietary question and continue a Bengaluru correction.
 
 Verification and blockers
-At e5c3cdb the clean local checkout passed typecheck, build, disposable PostgreSQL checks, three scoring tests and 57 application tests. No local blocker. The configured models and Production have not been tested for this branch.
+At 0e97479 typecheck, build, disposable PostgreSQL checks, three scoring tests and 70 application tests passed. Use D: for temporary files and npm cache while C: is full. The configured models and Production have not been tested for this branch.
 
 Next session
 Before a separately authorized release, verify the exact prompts with configured models on isolated data and repeat the Phase 08 release checks. Keep the accepted Phase 08 handoff unchanged.
@@ -137,3 +137,9 @@ Next: Keep changes on fix/genie-location-cart-review pending release instruction
 Created fix/genie-cart-regressions at 56c60f4. Committed the earlier related changes and the planned fixes locally, excluding temp/. Separated advice from rule changes, verified order amounts, scoped checkout refusals, checked named dish IDs, bound milk to dairy and corrected manual quantity and feedback recovery.
 Both local baselines passed after moving temporary files to D: due to low disk space on C:. Reproduced the reported failures before editing application behavior. Fixed a second negation check, a test locator, a multi-line fixture and a missing test helper binding. The clean e5c3cdb run passed typecheck, production build, double seed and preservation checks, three scoring tests and all 57 application tests. Both widths passed the chat and manual journeys. The new cases placed zero orders. Git whitespace and dataset checks passed.
 No outstanding local blocker. Before release, verify the configured models on isolated data and repeat the Phase 08 hosted checks. No push, merge or deployment. See implementation-plans/genie-cart-regressions.md for commands and evidence.
+
+2026-12-26 | Cart and allergy follow-up
+Resumed fix/genie-cart-regressions at ad5ca02. Three implementation agents traced the six reports and a separate reviewer checked the changes. Covered more cart and deadline wording, budget evidence, a checkout veto after a blocked edit, a lost quantity response, named IDs without venues, mixed milk declarations and legacy allergy prompts.
+The existing 57 application tests passed. Twelve targeted checks failed on the original build. The first full rerun exposed four failures across voice and session checks. Restored the ₹0 empty-cart total and checked session context on the next model request. The final 0e97479 run passed typecheck, build, database checks, three scoring and 70 application tests. Whitespace, dataset and evaluation comparisons passed.
+The same chat added D0008 and resumed a single Bengaluru preview after clearing profile milk and raising the cap. Declined the preview. An unsupported allergy still blocked edits. The reported scenarios placed zero orders. The sandbox database startup and full C: drive required a local run with temporary storage and npm cache on D:.
+Next session should verify configured models on isolated data and repeat hosted checks before any separately authorized release. No push, merge or deployment.

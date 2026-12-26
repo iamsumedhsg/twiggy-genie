@@ -99,3 +99,32 @@ The clean install at `74857fc` exposed a missing test helper binding on typechec
 Passed at `e5c3cdb`. Typecheck, three scoring tests, production build, migrations through 005, two full seed comparisons, preservation probe and 57 application tests passed. Edge exercised 390 and 1440 px, including both prior location and review journeys, session isolation, text and voice consent, manual checkout and both MCP protocols. A lost edit response refreshed the saved quantity without discarding unrelated input. The new cases created zero orders. Existing placement tests used separate accounts. Both `git diff --check main` and `git diff --exit-code main -- twiggy_genie_v1` passed.
 
 No local blocker. The model fixture reproduced specific failure modes and the reported retest revision remains unknown. A configured-model run on isolated data and the Phase 08 hosted handoff checks remain pre-release work. No push, merge, migration on Neon or deployment.
+
+## 2026-12-26 follow-up investigation
+
+Resumed `fix/genie-cart-regressions` at `ad5ca02`. Verified `main` and `phase/08-genie-memory` still point to `56c60f4`. No new phase. The existing fixes are absent from the recorded Production build. The version the user tested is unknown.
+
+Reran `npm.cmd run typecheck` and `npm.cmd test` with Node 24, npm 11 and Edge. The initial sandbox run passed typecheck, scorer and build but failed on the embedded database's operating system user lookup. Running `node scripts/test-database.mjs --accounts` outside that sandbox passed the database checks and all 57 existing application tests. Used the same accounts, routes, fixture and disposable database setup described above.
+
+Added cases and ran `node scripts/test-database.mjs --accounts --grep "temporary advice|read requests|unrecognized read-only|order budget commands|cart advice 390 (Please show|Will it|What's the ETA)|a lost edit response|named dish ID without|an old advice parsing|a budget change with a checkout veto.*390"` against the original build. All 12 checks reproduced remaining gaps.
+
+| User report | Cause and additional coverage |
+|---|---|
+| Cart review | The original negation guard treated checkout refusal as a veto on a read. Compound wording with “show me” also missed the early read path. Review, balance and ETA now use the saved cart directly. |
+| Rejected quantity | Rejected edits kept the same form version. A focus poll could also supersede recovery after a lost response. Reset only the submitted field if it still holds the submitted value on the same form. |
+| Stale feedback | A shared message originally outlived its cart. Keep versioned refusals and let a newer completed refresh supersede an old one. Verify chat removal, re-addition, external edits and overlapping requests. |
+| Chat budget | The original parser missed “order budget to Rs”. A shortened quote with terminal punctuation still failed validation. Validate the quote against the complete command and prevent a checkout veto from resuming a blocked edit. |
+| ETA advice | An unrecognized comparison could still persist ₹298 and read “without changes” as a food exclusion. Compare “on time” against the saved deadline and use temporary filters only. Ask for a missing deadline. The fallback blocks numeric writes even if interpretation fails. |
+| Allergy and location | Eligible search hid blocked D0601 when the venue was omitted. Use the immutable catalogue to identify the restaurant, then verify live ID, venue, name and city via `get_menu`. Keep dietary declarations separate from labels. Recover only when all turns behind a pending question are provably plain adds or reads. Genuine restrictions and ambiguous or truncated histories remain protected. |
+
+The first combined run passed 64 of 68 application tests. Empty-cart voice fallback lost its ₹0 total and the session test expected a model call on “Show my cart”. Restored the total. Check the four-pair window on the next planner call, including that locally answered read. Added two more cases for milk declared alongside a named dish. Independent review checked the final changes for safety, consent, stale feedback and session isolation.
+
+### Follow-up result
+
+At `0e97479`, reran `npm.cmd run typecheck` and `npm.cmd test`. C: ran out of disk space during npm startup, so set TEMP and TMP to `node_modules/.twiggy-tmp` on D:, npm_config_cache to its npm-cache subdirectory and NEXT_TELEMETRY_DISABLED to 1 for the test process. Typecheck, three scoring tests, production build, migrations, double seed, preservation probe and all 70 application tests passed. Both `git diff --check main` and `git diff --exit-code main -- twiggy_genie_v1 eval-results.md` passed.
+
+At 390 and 1440 px the saved ₹299 cap left ₹13. The ₹290 command left ₹4. The 55-minute cart missed 50 minutes, D0020 was suggested and the saved limits and cart stayed unchanged. The rejected quantity returned to 1. A chat removal and re-addition cleared the previous error. Both Profile and chat milk rules refused D0601, including a prompt with no venue and a competing model suggestion of D0604. No order was placed in the regression cases.
+
+At 390 px, simulated an old false dietary question covering advice and a named dish. After clearing profile milk, setting ₹600 and reloading, the same session added one D0008. “order it to benguluru” and “continue” produced a single Bengaluru city-centre preview. Declined it. A real unresolved sesame allergy still prevented edits after reload. If the original question has fallen outside the four visible exchanges, Genie keeps the safety block.
+
+Local verification used fixture models and real local services. Configured-model and hosted checks remain open before release. No push, merge or deployment.
