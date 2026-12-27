@@ -1,5 +1,7 @@
 # Twiggy Genie implementation tracker
 
+Phase 05 [relative quantities and alternatives](05-dialogue.md) passed 40 local tests at `e79b9ec` on `genie/routed-chat` on 2026-12-27. Bounded recall is next. Production remains paused.
+
 Phase 05 [model-free cart and preview commands](05-dialogue.md) passed 36 local tests at `9093386` on `genie/routed-chat` on 2026-12-27. Production remains paused.
 
 Phase 05 [live conversational ordering](05-dialogue.md#live-conversational-ordering-2026-12-27) passed 35 local tests and the six-turn live model walkthrough on 2026-12-27 at `359438c` on `genie/routed-chat`. Production remains paused.

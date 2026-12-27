@@ -1,5 +1,13 @@
 # Genie dialogue management
 
+## Relative quantities and alternatives, 2026-12-27
+
+Continued Phase 05 on `genie/routed-chat` from `a791734`. With installed dependencies and Edge, run `npm.cmd run typecheck`, `npm.cmd run build`, then `$env:BROWSER_CHANNEL='msedge'; $env:TWIGGY_LIVE_SMOKE='0'; node scripts/test-database.mjs --accounts` outside the Windows sandbox for PostgreSQL user lookup. The runner sets DATABASE_URL and TOKEN_KEY, migrates, seeds and verifies twice, then runs the local build on port 3174 with fixture providers. Baseline 36 tests and final 40 tests at `e79b9ec` passed, including both MCP versions and prior 390/1440 px journeys. No hosted or live model run.
+
+At /genie with a vegetarian account and ₹500 default budget, add D2114, reload, say “one more”, preview, then say “ek aur”. Totals rose from ₹272 to ₹544 to ₹816. “yes” required a fresh preview. “two fewer” left one and repeating it asked for a quantity. After an external change to two and reload, “one more” asked for clarification and left two. “two fewer” then removed the line. No orders were placed.
+
+In separate sessions with one D2114, reload and ask for two cheaper or two milder options. Both cards and the next five after “Show me five more options” were below ₹272 or spice level 4 respectively. After reload with multiple choices, “one more” and “something cheaper” each asked which dish. The cart stayed unchanged.
+
 ## Model-free cart and preview commands, 2026-12-27
 
 Continued Phase 05 on genie/routed-chat from 568de30. The reference app initially broke typecheck. Excluding ref from tsconfig.json restored the local baseline. Embedded PostgreSQL failed on Windows user lookup in the sandbox and ran successfully outside it with approval.

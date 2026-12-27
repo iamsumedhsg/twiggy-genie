@@ -1,16 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phase 05 cart questions and preview commands passed locally on genie/routed-chat at 9093386. Main and phase/05-genie remain at 0f457c0. Production remains paused.
+Phase 05 relative quantities and alternatives passed locally on genie/routed-chat at e79b9ec. Main and phase/05-genie remain at 0f457c0. Production remains paused.
 
 Frontend progress
-Cravings and mood hints show eligible dishes immediately. Alternatives exclude previously shown families. Saved IDs drive selection and quantity. Checkout previews wait for explicit confirmation. Casual replies use vetted phrases.
+Genie adjusts unambiguous cart quantities after reload and asks about stale or ambiguous targets. Suggestion cards show up to five eligible dishes and retain cheaper or milder filters across follow-ups. Checkout still requires explicit confirmation.
 
 Verification and blockers
-Typecheck, build and 36 local tests passed with fixture models and disposable PostgreSQL. The earlier live model walkthrough covered 359438c. Hosted workflows remain unverified.
+Typecheck, build and 40 local tests passed with fixture models and disposable PostgreSQL. The earlier live model walkthrough covered 359438c. Hosted workflows remain unverified.
 
 Next session
-Verify relative quantities and ambiguity after external cart edits.
+Continue genieWorkflow.md step 3. Verify bounded recall after five intervening turns, login isolation and expired consent.
 Keep Production paused. Before release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify hosted journeys with authorization.
 
 Session history (append dated entries; preserve earlier entries)
@@ -148,3 +148,7 @@ Blockers and next steps: No local blocker. Early live auto-call failures and lan
 Changes: Complete English and Hinglish cart reads and checkout commands bypass model calls at 9093386. Mixed commands retain contextual checks.
 Checks: Excluded ref from TypeScript after baseline errors and ran disposable PostgreSQL outside the sandbox after a Windows user lookup failure. Typecheck, build, 35 baseline and 36 updated tests passed. The outage test verified preview dismissal and zero provider calls for standalone commands.
 Blockers and next steps: No local blocker. Test relative quantity follow-ups next. Production remains paused.
+
+2026-12-27 | Relative quantities and alternatives
+At e79b9ec Genie uses versioned MCP edits, asks about unclear references and filters counted suggestions by verified price or spice level.
+Typecheck, build, 36 baseline and 40 final local tests passed. Browser checks covered reload, external edits, preview dismissal and two then five qualifying options. No local blocker. Next verify bounded recall. Production remains paused.
