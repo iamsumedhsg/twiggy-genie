@@ -1,5 +1,7 @@
 # Twiggy Genie implementation tracker
 
+On 2026-12-27 the owner selected the local Genie implementation for Phase 06. Resume `phase/06-delivery` at `ff51b92`, a direct child of `genie/routed-chat` at `c961238`. Keep unrelated edits on main separate. Use the [local delivery and guided deployment sequence](06-delivery.md#local-delivery-and-guided-deployment) below in place of earlier deployment timing.
+
 Phase 05 [compound requests](05-dialogue.md) passed 65 local tests at `7689f7a` on `genie/routed-chat` on 2026-12-27. The review regressions passed with fixture providers. Production remains paused. Hosted checks and live provider verification are outstanding.
 
 Phase 05 [group baskets](05-dialogue.md) passed 60 local tests at `0afea94` on `genie/routed-chat` on 2026-12-27. All seven Genie improvements passed locally. Production remains paused.
@@ -41,7 +43,7 @@ Phase 05 passed the owner-approved local checks on 2026-12-26 at `79dc23d`. Prod
 | 03 | [Catalogue, cart and consent](03-commerce.md) | `phase/03-commerce` | Complete, tested at `c530f35` |
 | 04 | [Authenticated remote MCP](04-mcp.md) | `phase/04-mcp` | Prior hosted evidence at origin/main for 87bd2e2. Fresh hosted checks blocked |
 | 05 | [Streaming Genie and multi-page journey](05-genie.md) | `phase/05-genie` | Local acceptance at 79dc23d, 17 tests passed |
-| 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Pending |
+| 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Local entry passed. Fixture evaluation reviewed. Live and hosted checks pending |
 | 07 | [Optional browser voice](07-voice.md) | `phase/07-voice` | Optional after R1–R8 |
 
 ### Pantry layout follow-up

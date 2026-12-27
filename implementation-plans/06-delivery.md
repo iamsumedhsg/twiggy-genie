@@ -4,6 +4,15 @@ Scope follows R7–R8 and §§6–8 of the [PRD](../PRD.md).
 
 ## Entry
 
+### Local delivery and guided deployment
+
+Owner decision on 2026-12-27. Use local Phase 05 checks for entry. Defer the hosted walkthrough and remote Inspector checks to the guided deployment immediately after local Phase 06 delivery. Keep Production paused until then.
+
+1. Verify the existing routed-chat baseline with typecheck, production build, disposable PostgreSQL, both MCP versions and the Edge suite at both widths.
+2. Review the existing evaluation draft, run the unchanged 40 intents, investigate failures and verify consent and safety separately. Report fixture results separately from any authorized live model run.
+3. Finish README, architecture and MCP instructions. Record the tested local revision and outstanding release checks.
+4. Before any other feature work, guide the owner through deployment. Review the divergent GitHub history, repository eligibility and secrets before publishing. Check the intended Neon target and migrations, configure Vercel, then verify the live URL, fresh-account journey, Mohan steps and remote MCP. Record hosted evidence before declaring release acceptance.
+
 Rerun the exit checks in [Streaming Genie and multi-page journey](05-genie.md) and record the evidence before starting.
 
 ## Implementation
@@ -37,4 +46,8 @@ Run all 40 plus cases above ₹2,000, all injection types, expired/reused confir
 
 ## Execution evidence
 
-Pending. Record date, commands or manual steps, expected and observed results, and blockers here. Update the tracker and progress report at session end.
+2026-12-27 | Local Phase 06 evaluation
+Resumed phase/06-delivery at ff51b92 directly after genie/routed-chat c961238. Owner selected local entry and guided deployment after local delivery. No remote merge, deployment, paid model calls or shared database changes.
+Node 24, Edge, npm.cmd ci --prefer-offline --no-audit --no-fund, npm.cmd run typecheck and npm.cmd run build passed. With BROWSER_CHANNEL=msedge, TWIGGY_LIVE_SMOKE=0 and TEMP/TMP on D:, node scripts/test-database.mjs --accounts passed migrations, repeated seed verification and 65 tests at applicable widths, including consent and MCP. Embedded PostgreSQL required running outside the sandbox after ENOMEM. This first build inherited the parent Next config. Moved the worktree to D:/Projects/accioJob-phase06 and repeated typecheck and build independently.
+Adapted the existing untracked evaluation and architecture drafts without changing the originals. npm.cmd run eval:intents initially overcounted alternatives as successful orders. After correcting scoring and checking order identity and quantity, 34 strict passes, six unavailable, zero observed violations and 14/14 deterministic checks. For case 34, filtering all 19 open Hyderabad venues for vegetarian dishes without tree nuts yielded 194 dishes, none under INR 150. D0827 at INR 184 was the cheapest. Genie asked for a constraint change without editing the cart. See eval-results/intents-report.md.
+Next verify the standalone browser suite and provider budget before live evaluation. Review case 34, documentation and repository history. Guide deployment before other features and verify hosted journeys afterward.

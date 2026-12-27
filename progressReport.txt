@@ -1,7 +1,7 @@
 Twiggy Genie progress report
 
 Current status
-The seven Phase 05 improvements and compound request fixes passed locally on genie/routed-chat at 7689f7a. Main and phase/05-genie remain unchanged. Production remains paused.
+Phase 06 local evaluation in progress on phase/06-delivery. Production paused. Guided deployment follows local delivery.
 
 Frontend progress
 Genie answers the reviewed social and comparison requests, preserves subgroup diets and separates cart edits from checkout refusal.
@@ -13,11 +13,10 @@ Genie can revisit the opening food request after five intervening turns and a re
 Genie adjusts unambiguous cart quantities after reload and asks about stale or ambiguous targets. Suggestion cards show up to five eligible dishes and retain cheaper or milder filters across follow-ups. Checkout still requires explicit confirmation.
 
 Verification and blockers
-Typecheck, build and 65 local tests passed with fixture models and disposable PostgreSQL. The earlier live model walkthrough covered 359438c. Hosted workflows remain unverified.
+65 browser and application checks passed. Fixture evaluation gave 34 strict passes, six unavailable and 14 guardrail checks passed. Live cost and hosted results pending.
 
 Next session
-With authorization, repeat the compound review live and complete the hosted Phase 05 Mohan and Inspector checks. Keep the 40-intent evaluation in Phase 06.
-Keep Production paused. Before release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify hosted journeys with authorization.
+Review case 34 and live model authorization. Complete local delivery before guided deployment.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -182,3 +181,9 @@ The 54-test baseline and 58 intermediate tests passed. Playwright collection fai
 2026-12-27 | Phase 05 compound conversation review
 At 7689f7a fixed subgroup scope, direct social replies, read-only suggestions and price/ETA comparisons, and explicit cart edits with checkout vetoes. Edge verified the four-way ₹272 tie, 33-minute ETA and ₹544 cart without checkout at 390 and 1440 px.
 Sandbox user lookup failed with ENOMEM. Outside the sandbox, 60 baseline, 64 intermediate and 65 final tests passed with fixture providers, disposable PostgreSQL and both MCP protocols. Typecheck, build and seed verification passed. No local blocker. Live and hosted acceptance remain outstanding. Keep Production paused and resolve remote history before release.
+
+2026-12-27 | Local Phase 06 evaluation
+Resumed phase/06-delivery at ff51b92 directly after genie/routed-chat c961238. Owner selected local entry and guided deployment after local delivery. No remote merge, deployment, paid model calls or shared database changes.
+Node 24, Edge, npm.cmd ci --prefer-offline --no-audit --no-fund, npm.cmd run typecheck and npm.cmd run build passed. With BROWSER_CHANNEL=msedge, TWIGGY_LIVE_SMOKE=0 and TEMP/TMP on D:, node scripts/test-database.mjs --accounts passed migrations, repeated seed verification and 65 tests at applicable widths, including consent and MCP. Embedded PostgreSQL required running outside the sandbox after ENOMEM. This first build inherited the parent Next config. Moved the worktree to D:/Projects/accioJob-phase06 and repeated typecheck and build independently.
+Adapted the existing untracked evaluation and architecture drafts without changing the originals. npm.cmd run eval:intents initially overcounted alternatives as successful orders. After correcting scoring and checking order identity and quantity, 34 strict passes, six unavailable, zero observed violations and 14/14 deterministic checks. Case 34 lacks an alternative. See eval-results/intents-report.md.
+Next verify the standalone browser suite and provider budget before live evaluation. Review case 34, documentation and repository history. Guide deployment before other features and verify hosted journeys afterward.

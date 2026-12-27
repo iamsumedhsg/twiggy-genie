@@ -9,3 +9,6 @@ test-results/
 /genieWorkflow.md
 inspo/
 ref/
+
+/temp/
+/eval-results/*.json

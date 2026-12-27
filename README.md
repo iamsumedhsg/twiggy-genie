@@ -10,12 +10,12 @@ Both paths share the current cart and four recent exchanges from the signed-in s
 
 ## Connect an MCP client
 
-Use Streamable HTTP at `https://twiggy-genie-iota-tawny.vercel.app/mcp`. For your own cart, open Profile, reveal and copy your personal token. Revoke it on the same page. A bearer grants ordering access. Keep it private and use a trusted client.
+Use Streamable HTTP at `http://127.0.0.1:3000/mcp` locally. The previous hosted URL `https://twiggy-genie-iota-tawny.vercel.app/mcp` is paused. For your own cart, open Profile, reveal and copy your personal token. Revoke it on the same page. A bearer grants ordering access. Keep it private and use a trusted client.
 
 For a fresh, isolated simulated customer, run this PowerShell command. Each invocation creates a different account.
 
 ```powershell
-$base = 'https://twiggy-genie-iota-tawny.vercel.app'
+$base = 'http://127.0.0.1:3000'
 $token = (Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType 'application/json' -Body '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}').token
 ```
 
@@ -31,3 +31,13 @@ Start `npx @modelcontextprotocol/inspector@2.13.0`. Connect through Inspector's 
 Use Node 24 and npm 11. Run `npm ci`. Configure server-only DATABASE_URL for an isolated PostgreSQL database and TOKEN_KEY as 32 random bytes in hex in .env.local. Run `npm run db:migrate`, `npm run db:seed`, `npm run db:check`, `npm run typecheck`, `npm run build`, then `npm start`. Start at /signup. Local browser tests use fixture providers on port 3176 and require no model keys.
 
 For automated local checks, unset TWIGGY_LIVE_SMOKE, set BROWSER_CHANNEL to msedge on Windows and run `node scripts/test-database.mjs --accounts` after building. The harness supplies temporary credentials, uses disposable PostgreSQL on port 55432, and starts Next on 3174. Never target a shared database with destructive tests.
+
+## Evaluate locally
+
+After installing dependencies and building, run `npm run eval:intents`. Leave ports 3184, 3186 and 55442 free. The command starts a temporary PostgreSQL database, a production build on loopback and a fixture provider. It creates a fresh identity for each unchanged request and writes a [Markdown report](eval-results/intents-report.md) and a local JSON file with turns and database snapshots. Both files are replaced on rerun.
+
+On 2026-12-27, local-fixture-provider recorded 34 of 40 strict passes, six unavailable requests and zero observed constraint violations. The 14 separate guardrail tests passed. The run averaged 4.33 tool calls and 137 ms per intent. Fixtures incur no model fees. These figures measure local integration only. Actual provider success, latency and rupee costs remain unverified.
+
+Requests 5, 6, 15, 20 and 29 received alternatives without selecting them. For request 34, the cheapest vegetarian dish at an open Hyderabad restaurant without a declared tree nut allergen was D0827 at INR 184. No dish met the under-150 limit. Genie asked about changing constraints and left the cart empty. None of those six cases created an order. The separate high-value test exercises the second confirmation that request 5 cannot reach with the supplied menu.
+
+See [architecture and consent](ARCHITECTURE.md) and the [guided release checklist](implementation-plans/06-delivery.md#local-delivery-and-guided-deployment). Use a trusted MCP client. Anyone with a valid bearer can act as that customer.
