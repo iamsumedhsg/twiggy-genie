@@ -3,7 +3,11 @@ import { Check, ChevronDown, Clock3, Flame, MapPin, ReceiptText, ShoppingBag, St
 import type { ChatCard } from "../../lib/agents/cards";
 import type { View } from "../../lib/commerce";
 
-export function ResultCard({ card }: { card: ChatCard }) {
+export function ResultCard({ card, orders }: { card: ChatCard; orders: View["orders"] }) {
+  if (card.kind === "order") {
+    const id = card.id;
+    card = { ...card, status: orders.find(o => o.id === id)?.status ?? card.status };
+  }
   const reduced = useReducedMotion();
   return <motion.section className={"result-card " + card.kind + "-result"}
     initial={reduced ? false : { opacity: 0, y: 5 }}
@@ -23,6 +27,7 @@ export function ResultCard({ card }: { card: ChatCard }) {
           <span key={status} className={i <= list.indexOf(card.status) ? "reached" : ""}/>)}
       </div>}
       <small>Order ID {card.id}</small>
+      <a href={"/orders?id=" + card.id}>Track delivery</a>
     </> : <>
       <div className="card-row"><h3>{card.kind === "preview" ? <><ReceiptText size={18}/>Order preview</> :
         <><ShoppingBag size={18}/>{card.title}</>}</h3>
@@ -72,7 +77,7 @@ export function LiveCart({ cart, limit, offline }: { cart: View; limit?: string;
         {cart.items.map(item => <div className="card-row" key={item.id}>
           <span>{item.quantity} × {item.name}</span><b>₹{item.quantity * item.price}</b>
         </div>)}
-        {order && <small>{order.status} · Order ID {order.id}</small>}
+        {order && <a href={"/orders?id=" + order.id}>{order.status} · Order ID {order.id}</a>}
         {limit && <span>Order limit {limit}</span>}
         {minutes != null && <span>Within {minutes} min</span>}
         <a href="/discover#cart">Edit cart</a>

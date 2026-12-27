@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, ShoppingBag, SlidersHorizontal, MapPin, Plus } from "lucide-react";
-import { useState } from "react";
+import Tracker from "../orders/tracker";
+import { useEffect, useState } from "react";
 import type { Command, View, Result } from "../../lib/commerce";
 import type { Filters } from "../../lib/menu";
 import { centres } from "../../lib/profile";
@@ -14,23 +15,45 @@ export default function Kitchen({ initial, city, initialMenu }: { initialMenu: R
   const { send, pending, message, setMessage } = useRequest();
   const { cart, items, orders, pending: preview } = view;
   const { version, rules } = cart;
+  const [expired, setExpired] = useState("");
+  const [swap, setSwap] = useState<{ version: number; summary: NonNullable<Result["quote"]> }>();
+  useEffect(() => {
+    if (!preview) return;
+    const timer = setTimeout(() => setExpired(preview.id), Math.max(0, new Date(preview.expires).getTime() - Date.now()));
+    return () => clearTimeout(timer);
+  }, [preview]);
+
+  async function add(id: string, restaurant: string) {
+    if (!items.length || items[0].restaurant_id === restaurant) {
+      return edit(id, 1 + (items.find(i => i.id === id)?.quantity ?? 0));
+    }
+    setSwap(undefined);
+    const response: Result | undefined = await send("commerce", {action: "quote", version, lines: [{id, quantity: 1}]});
+    if (response?.quote) {
+      setSwap({version, summary:response.quote});
+      requestAnimationFrame(() => document.getElementById("switch-restaurant")?.scrollIntoView({block:"center"}));
+    }
+  }
   async function run(input: Command) {
+    setSwap(undefined);
     const result: Result | undefined = await send("commerce", input);
     if (!result) return;
     if (result.menu) {
       setSearch(n => n + 1);
       return setMenu(result.menu);
     }
-    const fresh = await send("commerce", { action: "view" });
+    const fresh = result.cart ? result : await send("commerce", { action: "view" });
     if (!fresh) return;
     setView(fresh);
+    const target = result.order ? "orders" : input.action === "preview" || result.challenge ? "review" : "";
+    if (target) requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({block: "start"}));
     setMessage(
       result.declined
         ? "Declined. Your cart is saved."
         : result.challenge
           ? "Over ₹2,000. Confirm a second time to place this order."
           : result.order
-            ? "Order " + result.order.status
+            ? "Order confirmed. Track delivery below."
             : input.action === "preview"
               ? "Review your order below."
               : input.action === "view"
@@ -134,12 +157,21 @@ export default function Kitchen({ initial, city, initialMenu }: { initialMenu: R
           {menu?.length === 0 && <p>No dishes match. Try fewer filters.</p>}
           <div key={search} className="results" aria-label="Restaurants" role="region" tabIndex={0}>
             {menu?.map(group => <Restaurant key={group.id} group={group}
-              add={id => edit(id, 1 + (items.find(i => i.id === id)?.quantity ?? 0))} />)}
+              add={id => add(id, group.id)} />)}
           </div>
         </section>
         <section className="panel cart" aria-labelledby="cart">
           <div className="heading" id="cart"><h2>Your cart</h2><a href="#discover">Back to menu</a></div>
           {!items.length ? <p>Your cart is empty.</p> : <strong>{items[0].restaurant}</strong>}
+          {swap && <div className="review" id="switch-restaurant">
+            <h3>Switch to {swap.summary.items[0].restaurant}?</h3>
+            <p>Replace your cart from {items[0].restaurant} with one {swap.summary.items[0].name} for ₹{swap.summary.total}?</p>
+            <div className="actions">
+              <button onClick={() => run({action:"replace", version:swap.version,
+                lines:swap.summary.items.map(({id,quantity,price}) => ({id,quantity,price}))})}>Replace cart</button>
+              <button onClick={() => setSwap(undefined)}>Keep cart</button>
+            </div>
+          </div>}
           {items.map((d) => (
             <form
               className="dish"
@@ -154,6 +186,11 @@ export default function Kitchen({ initial, city, initialMenu }: { initialMenu: R
                 Quantity
                 <input type="number" min="0" required name="quantity" defaultValue={d.quantity} />
               </label>
+              <div className="actions quantity-tools">
+                <button type="button" aria-label={"Decrease " + d.name} onClick={() => edit(d.id,d.quantity-1)}>−</button>
+                <b>{d.quantity} × ₹{d.price} = ₹{d.quantity*d.price}</b>
+                <button type="button" aria-label={"Increase " + d.name} onClick={() => edit(d.id,d.quantity+1)}>+</button>
+              </div>
               <div className="actions">
                 <button>Update</button>
                 <button type="button" onClick={() => edit(d.id, 0)}>
@@ -175,7 +212,11 @@ export default function Kitchen({ initial, city, initialMenu }: { initialMenu: R
             <strong>Total</strong>
             <span>₹{view.total}</span>
           </div>
-          {items.length > 0 && <p>Delivery in about {Math.ceil(view.eta)} min</p>}
+          {items.length > 0 && <>
+            <p>Deliver to {view.address} · <a href="/profile?review=address">Change address</a></p>
+            <p>Delivery in about {Math.ceil(view.eta)} min · No extra fees</p>
+            <p>{view.total > view.budget ? "Over budget by ₹" + (view.total - view.budget) : "₹" + (view.budget - view.total) + " left in your budget"}</p>
+          </>}
           <details>
             <summary>
               Order limits {rules.spend && "· ₹" + rules.spend}{" "}
@@ -212,9 +253,13 @@ export default function Kitchen({ initial, city, initialMenu }: { initialMenu: R
             </button>
             <button onClick={() => run({ action: "view" })}>Refresh</button>
           </div>
-          {preview && (
+          {preview && expired === preview.id && <div className="review">
+            <p role="alert">This preview expired. Review the latest details before confirming.</p>
+            <button onClick={() => run({action:"preview", version})}>Get fresh preview</button>
+          </div>}
+          {preview && expired !== preview.id && (
             <form
-              className="review"
+              className="review" id="review"
               key={preview.id + (preview.challenge ?? "")}
               onSubmit={(e) => {
                 e.preventDefault();
@@ -228,6 +273,8 @@ export default function Kitchen({ initial, city, initialMenu }: { initialMenu: R
               }}
             >
               <h3>Order preview</h3>
+              <p>Simulated order · No payment required</p>
+              <small>Diet and declared allergens checked at preview</small>
               {preview.summary.items.map((d) => (
                 <p key={d.id}>
                   {d.quantity} × {d.name} ({d.id}) · ₹{d.quantity * d.price}
@@ -237,7 +284,7 @@ export default function Kitchen({ initial, city, initialMenu }: { initialMenu: R
                 ₹{preview.summary.total} · {Math.ceil(preview.summary.eta)} min
               </strong>
               <p>{preview.summary.address}</p>
-              <small>Confirm by {new Date(preview.expires).toISOString().slice(11, 19)} UTC</small>
+              <small>Confirm by {new Date(preview.expires).toLocaleTimeString("en-IN", {timeZone:"Asia/Kolkata"})} IST</small>
               {preview.summary.warnings.length > 0 && (
                 <>
                   <p>{preview.summary.warnings.join(" ")}</p>
@@ -255,24 +302,14 @@ export default function Kitchen({ initial, city, initialMenu }: { initialMenu: R
               </div>
             </form>
           )}
-          {orders.length > 0 && <h3 id="orders">Recent orders</h3>}
-          {orders.map((o) => (
-            <div key={o.id} className="dish">
-              <strong>{o.status}</strong>
-              <p>Order ID {o.id}</p>
-              {o.items.map((d) => (
-                <div key={d.id}>
-                  {d.quantity} × {d.name}
-                </div>
-              ))}
-              <div className="actions">
-                <button onClick={() => run({ action: "track", order: o.id })}>Track</button>
-                {["PLACED", "ACCEPTED"].includes(o.status) && (
-                  <button onClick={() => run({ action: "cancel", order: o.id })}>Cancel order</button>
-                )}
-              </div>
-            </div>
-          ))}
+          {orders.length > 0 && <section id="orders">
+            <h3>Recent orders</h3>
+            <Tracker key={orders[0].id} initial={orders} refreshCart={() => {
+              void run({action:"view"});
+              document.getElementById("cart")?.scrollIntoView();
+            }}/>
+            <a href="/orders">View all orders</a>
+          </section>}
         </section>
       </fieldset>
       <footer><Logout /></footer>

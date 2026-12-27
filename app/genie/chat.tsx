@@ -186,7 +186,7 @@ export default function Chat({ initial }: { initial: View }) {
             <summary>Tool activity</summary>
             {turn.steps.map((s,i) => <small key={i}>{s}</small>)}
           </details>}
-          <div className="reply">{turn.card ? <ResultCard card={turn.card}/> :
+          <div className="reply">{turn.card ? <ResultCard card={turn.card} orders={cart.orders}/> :
             turn.text || <motion.span initial={false} animate={{opacity: reduced ? 1 : [.55,1,.55]}}
               transition={{duration: 1.5, repeat: Infinity}}>Thinking…</motion.span>}</div>
           {turn === last && turn.card?.kind === "menu" && turn.card.canAdd &&

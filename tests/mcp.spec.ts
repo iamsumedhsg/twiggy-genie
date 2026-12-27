@@ -45,8 +45,7 @@ for (const width of [390, 1440])
       await page.reload();
       await expect(page.getByText("Order ID " + order.id)).toBeVisible();
       await call("cancel_order", { order: order.id });
-      await page.reload();
-      await expect(page.getByText("CANCELLED")).toBeVisible();
+      await expect(page.getByText("CANCELLED", {exact:true})).toBeVisible({timeout:12000});
       await page.goto("/profile");
       await page.getByText("Revoke token").click();
       await expect(page.getByText("Token revoked.")).toBeVisible();

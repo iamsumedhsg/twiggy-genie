@@ -6,8 +6,8 @@ import { useRequest } from "../request";
 
 const dietNames = { veg: "Vegetarian", nonveg: "Non-vegetarian", jain: "Jain", eggetarian: "Eggetarian" };
 
-export default function Editor({ profile, email, review }: { profile?: Profile; email: string; review?: Profile }) {
-  const [editing, setEditing] = useState(!profile || !!review);
+export default function Editor({ profile, email, review, checkout }: { checkout?: boolean; profile?: Profile; email: string; review?: Profile }) {
+  const [editing, setEditing] = useState(!profile || !!review || !!checkout);
   const [suggested, setSuggested] = useState(review);
   return <section className="panel preferences">
     <div className="identity">
@@ -30,11 +30,11 @@ export default function Editor({ profile, email, review }: { profile?: Profile; 
         </div>
       </dl>
       <button onClick={() => setEditing(true)}><Pencil size={16} aria-hidden/>Edit profile</button>
-    </div> : <ProfileForm profile={suggested ?? profile} cancel={() => { setSuggested(undefined); setEditing(false); }} />}
+    </div> : <ProfileForm checkout={checkout} profile={suggested ?? profile} cancel={() => { if (checkout) return window.location.assign("/discover#cart"); setSuggested(undefined); setEditing(false); }} />}
   </section>;
 }
 
-function ProfileForm({ profile, cancel }: { profile?: Profile; cancel: () => void }) {
+function ProfileForm({ profile, cancel, checkout }: { checkout?: boolean; profile?: Profile; cancel: () => void }) {
   const { send, pending, message } = useRequest();
   const [city, setCity] = useState(profile?.city ?? "Bengaluru");
   const [address, setAddress] = useState(profile?.address ?? "");
@@ -45,7 +45,7 @@ function ProfileForm({ profile, cancel }: { profile?: Profile; cancel: () => voi
   return <form method="post" onSubmit={event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    send("profile", { city, diet: data.get("diet"), budget: Number(data.get("budget")), allergens,
+    send(checkout ? "checkout-profile" : "profile", { city, diet: data.get("diet"), budget: Number(data.get("budget")), allergens,
       location: address.trim() ? { address, confirmed, lat: Number(data.get("lat")), lng: Number(data.get("lng")) } : null });
   }}>
     <fieldset disabled={pending}>

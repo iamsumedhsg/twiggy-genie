@@ -1,3 +1,4 @@
+import Tracker from "../orders/tracker";
 import { ArrowUpRight, CodeXml, ReceiptText, ShoppingBag, Soup } from "lucide-react";
 import { redirect } from "next/navigation";
 import { currentUser } from "../../lib/session";
@@ -29,7 +30,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
     </div>
     {!profile && <p>Browse restaurants now or save your diet and budget below to start ordering.</p>}
     <div className="columns">
-      <Editor profile={profile} review={review} email={user.email ?? "Twiggy"} />
+      <Editor checkout={(await searchParams).review === "address"} profile={profile} review={review} email={user.email ?? "Twiggy"} />
       <div className="side">
         {profile ? <TokenPanel /> : <section className="panel">
           <h2><CodeXml aria-hidden/>Developer options</h2>
@@ -43,15 +44,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
             <a href="/discover">Browse restaurants <ArrowUpRight size={16} aria-hidden/></a>
           </div> : <>
             <a href="/discover#orders">Track or cancel orders</a>
-            {view.orders.map(order => <article className="dish" key={order.id}>
-              <div className="order-line">
-                <strong>{order.items[0]?.restaurant}</strong>
-                <b>₹{order.items.reduce((sum, item) => sum + item.price * item.quantity, 0)}</b>
-              </div>
-              <small className={order.status === "CANCELLED" ? "" : "open"}>{order.status}</small>
-              {order.items.map(item => <div key={item.id}>{item.quantity} × {item.name}</div>)}
-              <small>Order ID {order.id}</small>
-            </article>)}
+            <Tracker initial={view.orders} compact/>
           </>}
         </section>
       </div>

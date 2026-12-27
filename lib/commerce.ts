@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import type { Sql } from "postgres";
+import type { ISql, Sql } from "postgres";
 import { z } from "zod";
 import { diets, evalProfile, restrictions, type Profile } from "./profile";
 import { dishes, filters, groupMenu, type Dish } from "./menu";
@@ -105,6 +105,23 @@ function status(row: OrderRow, now: number) {
   return { id: row.id, status: lifecycle(now - row.placed.getTime(), row.cancelled), items: row.items };
 }
 
+// Keep original checkout details independent of later profile and menu edits.
+export async function receipts(sql: ISql, owner: string, clock = Date.now, recent = false) {
+  const rows = await sql<(OrderRow & { address: string; eta: number; total: number })[]>
+    `SELECT o.id,o.placed,o.cancelled,o.items,
+      p.snapshot #>> '{summary,address}' AS address,
+      (p.snapshot #>> '{summary,eta}')::float8 AS eta,
+      (p.snapshot #>> '{summary,total}')::float8 AS total
+    FROM orders o JOIN previews p ON p.id=o.preview AND p.owner=o.owner
+    WHERE o.owner=${owner} ORDER BY o.placed DESC, o.id DESC LIMIT ${recent ? 10 : null}`;
+  const now = clock();
+  return rows.map(row => ({
+    ...status(row, now), placed: row.placed.toISOString(),
+    address: row.address, eta: row.eta, total: row.total,
+  }));
+}
+export type Receipt = Awaited<ReturnType<typeof receipts>>[number];
+
 // The principal comes only from the authenticated adapter. Serialize changes per cart.
 export async function commerce(sql: Sql, owner: string, input: Command, clock = Date.now) {
   const parsed = command.safeParse(input);
@@ -206,20 +223,20 @@ export async function commerce(sql: Sql, owner: string, input: Command, clock = 
     if (rows.length !== quantities.size) refuse("missing", "Dish not found.");
     const items = rows.map((d) => ({ ...d, quantity: quantities.get(d.id)! }));
     if (c.action === "view") {
-      const orders = await tx<
-        OrderRow[]
-      >`SELECT * FROM orders WHERE owner=${owner} ORDER BY placed DESC LIMIT 10`;
+      const orders = await receipts(tx, owner, clock, true);
       const [pending] = await tx`SELECT id,challenge,snapshot,expires FROM previews WHERE owner=${owner}
         AND version=${cart.version} AND stage IN ('pending','second') AND expires>${new Date(clock())}
         ORDER BY expires DESC LIMIT 1`;
       const { total, eta } = totals(items);
       return {
         cart,
+        budget: p.budget,
+        address: p.address || p.city + " city centre",
         items,
         total,
         eta,
-        orders: orders.map((o) => status(o, clock())),
-        pending: pending
+        orders,
+        pending: pending && isDeepStrictEqual(pending.snapshot.profile, p)
           ? {
               id: String(pending.id),
               challenge: pending.challenge as string | null,

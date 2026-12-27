@@ -1,4 +1,4 @@
-import { commerce, Refusal } from "../../../../lib/commerce";
+import { commerce, Refusal, lifecycle } from "../../../../lib/commerce";
 import { personalToken } from "../../../../lib/credentials";
 import { browserProfile, normalize } from "../../../../lib/profile";
 import { cookies } from "next/headers";
@@ -48,6 +48,14 @@ export async function POST(request: Request, context: RouteContext<"/api/account
     }
     const owner = await currentUser();
     if (!owner) return json({ to: "/login" }, 401);
+    if (action === "delivery") {
+      const ids = z.array(z.uuid()).min(1).safeParse(body);
+      if (!ids.success) return json({ error: "Invalid order IDs." }, 400);
+      const rows = await sql<{ id: string; placed: Date; cancelled: boolean }[]>
+        `SELECT id,placed,cancelled FROM orders WHERE owner=${owner} AND id IN ${sql(ids.data)}`;
+      const now = Date.now();
+      return json(rows.map(row => ({ id: row.id, status: lifecycle(now - row.placed.getTime(), row.cancelled) })));
+    }
     if (action === "commerce") {
       try {
         return json(await commerce(sql, owner, body));
@@ -56,13 +64,13 @@ export async function POST(request: Request, context: RouteContext<"/api/account
         throw error;
       }
     }
-    if (action === "profile") {
+    if (action === "profile" || action === "checkout-profile") {
       const parsed = browserProfile.safeParse(body);
       if (!parsed.success) return json({ error: "Check your address, coordinates, allergens and whole-rupee budget." }, 400);
       const profile = normalize(parsed.data);
       await sql`INSERT INTO profiles ${sql({ owner, ...profile })}
         ON CONFLICT (owner) DO UPDATE SET ${sql(profile)}`;
-      return json({ to: "/genie" });
+      return json({ to: action === "checkout-profile" ? "/discover#cart" : "/genie" });
     }
     if (action === "reveal") return json({ token: await personalToken(owner) });
     if (action === "revoke") {

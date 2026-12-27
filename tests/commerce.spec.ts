@@ -10,6 +10,73 @@ for (const width of [390, 1440])
     test.setTimeout(90000);
     await page.setViewportSize({ width, height: 900 });
     await purchase(page);
+    await page.getByRole("link", {name:"Orders", exact:true}).click();
+    await expect(page).toHaveURL(/\/orders$/);
+    const delivery = page.getByLabel("Delivery progress");
+    await expect(delivery.locator("li")).toHaveCount(5);
+    const id = (await page.locator(".delivery article p").first().innerText()).replace("Order ID ", "");
+    const url = new URL(process.env.DATABASE_URL!);
+    if (url.hostname !== "127.0.0.1" || url.port !== "55432") throw Error("Disposable database required");
+    const db = postgres(url.href);
+    try {
+      for (const [index, seconds] of [16, 61, 121, 181].entries()) {
+        await db`UPDATE orders SET placed=now()-${seconds}*interval '1 second' WHERE id=${id}`;
+        await expect(delivery.locator("li").nth(index+1)).toHaveAttribute("aria-current","step",{timeout:10000});
+        if (index === 1) {
+          await expect(page.getByRole("button", {name:"Cancel order"})).toHaveCount(0);
+          await page.screenshot({path:"test-results/delivery-"+width+".png"});
+        }
+      }
+      await expect(page.locator(".delivery-top")).toContainText("Delivered");
+      await expect(page.locator(".bill")).toContainText("₹2176");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.getByText("Order again",{exact:true}).click();
+      await page.getByText("Fill cart",{exact:true}).click();
+      await expect(page).toHaveURL(/discover#cart$/);
+      await expect(page.locator(".total")).toContainText("₹2176");
+      await expect(page.locator(".review")).toHaveCount(0);
+      await expect(page.getByText(/Order ID /)).toHaveCount(2);
+      await page.getByText("Order again",{exact:true}).click();
+      await expect(page.getByText("Replace your current cart?")).toBeVisible();
+      await page.getByText("Dismiss",{exact:true}).click();
+      await expect(page.getByLabel("Quantity")).toHaveValue("8");
+      await page.getByRole("link", {name:"Change address"}).click();
+      await page.getByLabel("Delivery address (optional)").fill("42 Test Road");
+      await page.getByLabel("Latitude").fill("12.9716");
+      await page.getByLabel("Longitude").fill("77.5946");
+      await page.getByRole("checkbox").check();
+      await page.getByRole("button", {name:"Save profile"}).click();
+      await expect(page).toHaveURL(/discover#cart$/);
+      await expect(page.getByText(/Deliver to 42 Test Road/)).toBeVisible();
+      await expect(page.locator(".destination")).toContainText("Bengaluru city centre");
+      await page.getByLabel("Dish name or ID").fill("D0001");
+      await page.getByRole("button", {name:"Search menu"}).click();
+      const add = page.getByRole("button",{name:"Add D0001",exact:true});
+      await add.click();
+      await page.getByText("Keep cart",{exact:true}).click();
+      await expect(page.locator(".total")).toContainText("₹2176");
+      await add.click();
+      await page.getByText("Replace cart",{exact:true}).click();
+      await expect(page.locator(".total")).toContainText("₹343");
+      await page.getByRole("button", {name:/Increase Mysore/}).click();
+      await expect(page.locator(".total")).toContainText("₹686");
+      await page.getByRole("button", {name:/Decrease Mysore/}).click();
+      await expect(page.locator(".total")).toContainText("₹343");
+      await page.clock.install();
+      await page.getByText("Preview order",{exact:true}).click();
+      await expect(page.locator("#review")).toContainText("42 Test Road");
+      await page.clock.fastForward(610000);
+      await expect(page.getByText("Get fresh preview")).toBeVisible();
+      await expect(page.getByRole("button",{name:"Place order"})).toHaveCount(0);
+      await page.getByText("Order again",{exact:true}).click();
+      const replacement = page.locator(".delivery .review");
+      await expect(replacement).toContainText("Replace your current cart?");
+      const current = await page.locator(".delivery .bill b").innerText();
+      await replacement.getByRole("button",{name:"Replace cart"}).click();
+      await expect(page.locator(".total")).toHaveText("Total" + current);
+      await expect(page.getByText(/Order ID /)).toHaveCount(2);
+      await expect(page.locator(".review")).toHaveCount(0);
+    } finally { await db.end(); }
   });
 
 test("commerce rules and atomic consent on disposable PostgreSQL", async () => {

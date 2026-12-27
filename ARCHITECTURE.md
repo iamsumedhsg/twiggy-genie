@@ -63,3 +63,7 @@ Defined in `migrations/001_catalogue.sql` through `005_genie_session.sql`:
 4. **Server-bound consent:** Genie checks `shown === (pending.challenge ?? pending.confirmation)` and `pending.version === cart.version` in `lib/genie.ts`. Any topic switch, casual turn, or external MCP edit invalidates chat consent.
 5. **Model-free verification:** `tests/guardrails.spec.ts`, `tests/commerce.spec.ts`, `tests/mcp.spec.ts`, and the deterministic suite inside `scripts/eval-intents.mjs` cover the browser and tool boundaries. The deterministic checks call MCP without an LLM.
 6. **Bounded agent execution:** Each turn caps MCP calls at 12, enforces request/provider deadlines, deduplicates submitted turn UUIDs, and retries only transient interpretation failures once within the deadline and metered budget.
+
+## Delivery updates
+
+The authenticated /orders page reads the owner's receipts through lib/commerce.ts. The stored preview supplies the checkout address, ETA and total, even after a profile edit. Discover and Profile show the latest ten. A visible tracker requests only active IDs every four seconds from /api/account/delivery, which filters by session owner and computes the same lifecycle as track_order. It stops on final states and refreshes after reconnecting. Chat cards use the existing cart refresh. Cancellation still locks and rechecks the order on the server. Reordering uses quote followed by versioned replace, then the normal preview and placement path.

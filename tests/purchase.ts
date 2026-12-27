@@ -60,7 +60,12 @@ export async function purchase(page: Page) {
   await page.reload();
   await expect(page.getByText(/Order ID /)).toHaveCount(1);
   await button("Track").click();
+  await expect(page.getByLabel("Delivery progress")).toBeVisible();
+  await expect(page.locator(".destination")).toContainText("Bengaluru city centre");
   await button("Cancel order").click();
+  await button("Keep order").click();
+  await button("Cancel order").click();
+  await button("Confirm cancellation").click();
   await expect(page.getByText("CANCELLED", { exact: true })).toBeVisible();
   await find("D2118");
   await change(8);
