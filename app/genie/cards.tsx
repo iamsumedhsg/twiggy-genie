@@ -41,12 +41,13 @@ export function ResultCard({ card }: { card: ChatCard }) {
   </motion.section>;
 }
 
-export function Consent({ second, disabled, reply }: {
+export function Consent({ second, disabled, reply, proposal }: {
+  proposal?: string;
   second: boolean; disabled: boolean; reply: (message: string) => void;
 }) {
   return <div className="actions consent">
     <button disabled={disabled} onClick={() => reply("yes")}><Check size={16}/>
-      {second ? "Yes, confirm again" : "Yes, place order"}</button>
+      {proposal ?? (second ? "Yes, confirm again" : "Yes, place order")}</button>
     <button disabled={disabled} onClick={() => reply("no")}><X size={16}/>Decline</button>
   </div>;
 }

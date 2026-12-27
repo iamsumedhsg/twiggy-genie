@@ -1,7 +1,7 @@
 import { Server, type Tool } from "@modelcontextprotocol/server";
 import type { Sql } from "postgres";
 import { z } from "zod";
-import { commerce, Refusal, edit, constraints, placement, type Command } from "./commerce";
+import { commerce, Refusal, edit, basketLine, pricedLine, constraints, placement, type Command } from "./commerce";
 import { filters } from "./menu";
 
 const dish = z.object({
@@ -27,6 +27,8 @@ const menu = z.object({ menu: z.array(z.object({ id: z.string(), items: z.array(
 const totals = z.object({ items, total: z.number(), eta: z.number() });
 const cart = totals.extend({
   latestOrder: z.uuid().optional(),
+  repeatOrder: z.uuid().optional(),
+  quote: totals.optional(),
   version: z.int(),
   rules: z.object({
     diets: z.array(z.string()),
@@ -55,7 +57,8 @@ function definitions(sql: Sql, owner: string) {
   async function current() {
     const { cart, items, total, eta, orders } = await run({ action: "view" });
     if (!cart) throw Error("Missing cart");
-    return { ...cart, items, total, eta, latestOrder: orders?.[0]?.id };
+    return { ...cart, items, total, eta, latestOrder: orders?.[0]?.id,
+      repeatOrder: orders?.find(o => o.status !== "CANCELLED")?.id ?? orders?.[0]?.id };
   }
   function tool<T extends z.ZodObject>(
     name: string,
@@ -109,23 +112,38 @@ function definitions(sql: Sql, owner: string) {
     ),
     tool(
       "view_cart",
-      "Read saved quantities, total, version and persistent restrictions. Recheck after a stale refusal.",
-      z.strictObject({}),
+      "Read the cart, version, restrictions and recent order IDs. Optional candidate returns a separate quote at current prices after validating the proposed whole basket. No cart edit or checkout consent.",
+      z.strictObject({ candidate: z.array(basketLine).min(1).max(100).optional() }),
       cart,
-      current,
+      async ({ candidate }) => {
+        const before = await current();
+        if (!candidate) return before;
+        const { quote } = await run({ action: "quote", version: before.version, lines: candidate });
+        return { ...before, quote };
+      },
     ),
     tool(
       "add_to_cart",
-      "Edit one dish by id (e.g. D0001). Default add increments by quantity (default 1). set replaces quantity, set 0 removes. With add, replace specifies an existing dish ID to swap out in equal quantity atomically. Supply the last seen version to reject stale edits.",
-      edit.extend({
+      "Edit one dish by id (e.g. D0001). Default add increments by quantity (default 1). set replaces quantity, set 0 removes. With add, replace swaps out an existing dish ID in equal quantity. Supply the last seen version. Alternatively send only version and replacement (complete quoted lines with unit prices) to replace the whole cart atomically after explicit permission.",
+      edit.partial().extend({
+        replacement: z.array(pricedLine).min(1).max(100).optional(),
         quantity: edit.shape.quantity.optional(),
         operation: z.enum(["add", "set"]).optional(),
         replace: edit.shape.id.optional(),
         version: z.int().nonnegative().optional(),
       }),
       cart,
-      async ({ id, operation = "add", quantity = 1, version, replace }) => {
+      async (args) => {
+        const { id, operation = "add", version, replace, replacement } = args;
+        let { quantity = 1 } = args;
         const before = await current();
+        if (replacement) {
+          if (version === undefined || Object.keys(args).length !== 2)
+            throw new Refusal("invalid", "Supply only replacement and version.");
+          const { summary, version: next } = await run({ action: "replace", version, lines: replacement });
+          return { ...summary, version: next, rules: before.rules };
+        }
+        if (!id) throw new Refusal("invalid", "Supply a dish ID.");
         const changes = [];
         if (replace) {
           const source = before.items.find((i) => i.id === replace);

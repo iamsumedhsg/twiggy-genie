@@ -11,6 +11,8 @@ export const edit = z.strictObject({
   id: z.string().regex(/^D\d{4}$/),
   quantity: z.int().min(0).max(2147483647),
 });
+export const basketLine = edit.extend({ quantity: edit.shape.quantity.positive() });
+export const pricedLine = basketLine.extend({ price: z.int().nonnegative() });
 export const constraints = z.strictObject({
   spend: limit,
   minutes: limit,
@@ -26,6 +28,8 @@ export const placement = z.strictObject({
 export const command = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("search"), filters, eligible: z.boolean().optional() }),
   z.strictObject({ action: z.literal("view") }),
+  z.strictObject({ action: z.literal("quote"), version, lines: z.array(basketLine).min(1).max(100) }),
+  z.strictObject({ action: z.literal("replace"), version, lines: z.array(pricedLine).min(1).max(100) }),
   z.strictObject({ action: z.literal("edit"), version, changes: z.array(edit).min(1).max(100) }),
   constraints.extend({ action: z.literal("restrict"), version }),
   z.strictObject({ action: z.literal("preview"), version }),
@@ -186,6 +190,13 @@ export async function commerce(sql: Sql, owner: string, input: Command, clock = 
       { dish: string; quantity: number }[]
     >`SELECT dish,quantity FROM cart_lines WHERE owner=${owner}`;
     const quantities = new Map(saved.map((row) => [row.dish, row.quantity]));
+    if (c.action === "quote" || c.action === "replace") {
+      quantities.clear();
+      for (const { id, quantity } of c.lines) {
+        if (quantities.has(id)) refuse("duplicate", "Specify each dish once.");
+        quantities.set(id, quantity);
+      }
+    }
     if (c.action === "edit")
       for (const { id, quantity } of c.changes) {
         if (quantity) quantities.set(id, quantity);
@@ -219,7 +230,13 @@ export async function commerce(sql: Sql, owner: string, input: Command, clock = 
       };
     }
     const summary = evaluate(p, rules, items);
-    if (c.action === "edit") {
+    if (c.action === "quote") return { quote: summary };
+    if (c.action === "replace") {
+      const prices = new Map(c.lines.map(line => [line.id, line.price]));
+      if (items.some(item => prices.get(item.id) !== item.price))
+        refuse("price", "Prices changed. Request the basket again to review current prices.");
+    }
+    if (c.action === "edit" || c.action === "replace") {
       await tx`DELETE FROM cart_lines WHERE owner=${owner}`;
       if (items.length)
         await tx`INSERT INTO cart_lines ${tx(items.map(({ id, quantity }) => ({ owner, dish: id, quantity })))}`;

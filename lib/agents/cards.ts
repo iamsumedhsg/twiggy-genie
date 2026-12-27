@@ -20,6 +20,6 @@ export function menuCard(dishes: Dish[], note: string, canAdd = false) {
 
 export type ChatCard =
   | ReturnType<typeof menuCard>
-  | { kind: "cart"; title: string; note: string; basket: ReturnType<typeof basketCard> }
+  | { kind: "cart"; title: string; note: string; basket: ReturnType<typeof basketCard>; proposal?: "Replace cart" | "Fill cart" }
   | { kind: "preview"; address: string; warnings: string[]; note: string; basket: ReturnType<typeof basketCard> }
   | { kind: "order"; id: string; status: string; note: string };

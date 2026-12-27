@@ -1,4 +1,6 @@
 import { sharedContext } from "./agents/casual";
+import { randomUUID } from "node:crypto";
+import type { basketRequest } from "./agents/basket-request";
 import { interruption } from "./agents/provider-error";
 import "server-only";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
@@ -29,7 +31,8 @@ import { advise, balance, cartAdvice, describe, lines } from "./agents/advice";
 import { filters } from "./menu";
 import dishes from "../twiggy_genie_v1/dishes.json";
 import restaurants from "../twiggy_genie_v1/restaurants.json";
-type Cart = View["cart"] & Pick<View, "items" | "total" | "eta"> & { latestOrder?: string };
+type Basket = Pick<View, "items" | "total" | "eta">;
+type Cart = View["cart"] & Basket & { latestOrder?: string; repeatOrder?: string; quote?: Basket };
 type Receipt = { confirmation: string; summary: NonNullable<View["pending"]>["summary"] };
 type Order = { order: { id: string; status: string } };
 type Results = {
@@ -39,7 +42,7 @@ type Results = {
   get_menu: { menu: { items: Dish[] }[] };
   preview_order: Receipt & { declined?: boolean };
   place_order: Order & { challenge?: string };
-  track_order: Order;
+  track_order: Order & { order: { items: View["items"] } };
   cancel_order: Order;
 };
 const parseCount = (count: string) =>
@@ -86,6 +89,7 @@ export async function respond(
   present: (card: ChatCard) => void,
   discoveryOnly: boolean,
   alternatives = false,
+  basket?: ReturnType<typeof basketRequest>,
 ) {
   const client = new Client({ name: "Genie", version: "1" });
   const server = orderingServer(database(), owner);
@@ -136,6 +140,12 @@ export async function respond(
     if (state.draft?.stage === "preview") state.draft = { ...state.draft, stage: "cart" };
     if (previous.price && cap(previous.price) === cart.rules.spend) state.price = previous.price;
     const pending = previous.pending;
+    const proposal = previous.proposal;
+    if (proposal && yes.test(message)) {
+      if (shown !== proposal.token || cart.version !== proposal.version)
+        return "Cart or proposal changed. Request the basket again.";
+      return await replaceBasket(proposal.lines);
+    }
     const optionsRequest = optionRequest(message);
     const searchOnly = !!optionsRequest || discoveryOnly || !!state.hint || (!pending && previous.offeredSearch && yes.test(message));
     if (yes.test(message) && !searchOnly) {
@@ -170,6 +180,52 @@ export async function respond(
       if (no.test(message)) return "Confirmation dismissed. Check your cart and recent orders.";
     }
     if (no.test(message)) return "No changes made.";
+    if (basket) {
+      const hi = basket.language === "Hinglish";
+      if (state.question) return "Please clarify your restriction before changing the cart.";
+      let original: View["items"] = [];
+      let candidate: { id: string; quantity: number }[];
+      if (basket.target === "repeat") {
+        const order = basket.order ?? cart.repeatOrder;
+        if (!order) return hi ? "Koi purana order nahi mila." : "There’s no previous order to repeat.";
+        original = (await tool("track_order", { order })).order.items;
+        candidate = original.map(({ id, quantity }) => ({ id, quantity }));
+      } else {
+        if (!basket.id) return "Which dish ID should replace your cart?";
+        candidate = [{ id: basket.id, quantity: basket.quantity ?? 1 }];
+      }
+      const quoted = await tool("view_cart", { candidate });
+      if (!quoted.quote || quoted.version !== cart.version) return "Cart changed. Request the basket again.";
+      const quote = quoted.quote;
+      const replacement = quote.items.map(({ id, quantity, price }) => ({ id, quantity, price }));
+      const changes = quote.items.flatMap(item => {
+        const old = original.find(line => line.id === item.id);
+        return old && old.price !== item.price ? [item.name + " · ₹" + old.price + " → ₹" + item.price + " each."] : [];
+      });
+      if (!cart.items.length && !changes.length) return await replaceBasket(replacement);
+      state.proposal = { token: randomUUID(), version: cart.version, lines: replacement };
+      const title = (hi ? "Naya cart" : "Proposed cart") + " · " + quote.items[0].restaurant;
+      const question = cart.items.length
+        ? (hi ? "Purana cart replace karna hai?" : "Replace everything in your current cart?")
+        : (hi ? "Naye prices par cart mein daalun?" : "Fill your cart at these prices?");
+      const note = [...changes, question, hi ? "Haan se sirf cart badlega." : "Yes updates the cart only."].join(" ");
+      present({ kind: "cart", title, note, basket: basketCard(quote), proposal: cart.items.length ? "Replace cart" : "Fill cart" });
+      return title + "\n" + lines(quote) + "\n" + note;
+    }
+
+    async function replaceBasket(replacement: NonNullable<State["proposal"]>["lines"]) {
+      const updated = await tool("add_to_cart", { version: cart.version, replacement });
+      state.version = updated.version;
+      delete state.draft;
+      delete state.recommendation;
+      delete state.last;
+      state.selected = updated.items.length === 1 ? [updated.items[0].id] : undefined;
+      const hi = state.language === "Hinglish";
+      const title = hi ? "Cart update ho gaya" : "Updated cart";
+      const note = hi ? "Order ke liye naya preview maango." : "Request a fresh preview to order.";
+      present({ kind: "cart", title, note, basket: basketCard(updated) });
+      return title + "\n" + lines(updated) + "\n" + note;
+    }
     // An unrelated request has already dismissed any earlier chat confirmation.
     const beforeVersion = cart.version;
     const [profile] = await database()<

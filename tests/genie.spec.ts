@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { dialogue, recall } from "../lib/agents/receipt";
 import { dishAnswer } from "../lib/agents/dish-answers";
+import { basketRequest } from "../lib/agents/basket-request";
 
 const revisit = "Show my original suggestion again";
 
@@ -268,6 +269,93 @@ async function startDosaTest(page: Page, diet = "veg", allergy = "") {
     ).json();
   return { send, view, login };
 }
+
+test("only complete repeat and replacement commands bypass interpretation", () => {
+  for (const text of ["don't replace my cart with D2114", "reorder under 300", "repeat my order without nuts",
+    "clear cart", "replace my cart with D2114 and checkout", "cancel my previous order"])
+    expect(basketRequest(text, [])).toBeUndefined();
+  expect(basketRequest("cart clear karo aur D2118 add karo", [])).toMatchObject({id:"D2118",language:"Hinglish"});
+  expect(basketRequest("clear my cart and add 2 D2114", [])).toMatchObject({id:"D2114",quantity:2});
+});
+
+for (const width of [390, 1440]) test("repeat a whole order and replace only the shown basket " + width, async ({page}) => {
+  await page.setViewportSize({width, height:900});
+  const {send, view} = await startDosaTest(page);
+  await send("Repeat my last order", "no previous order");
+  const post = (data: object) => page.request.post("/api/account/commerce", {
+    headers: {origin:new URL(page.url()).origin}, data,
+  });
+  const items = [{id:"D2114",quantity:2},{id:"D2118",quantity:1}];
+  expect((await post({action:"edit",version:(await view()).cart.version,changes:items})).ok()).toBeTruthy();
+  await send("Preview my cart", "₹816");
+  await send("yes", "PLACED");
+  const placed = await view();
+  await send("Repeat my last order", "₹816");
+  expect(await view()).toMatchObject({items,cart:{version:placed.cart.version+1},pending:null});
+  await send("yes", "fresh preview");
+  await send("Preview my cart", "₹816");
+  await send("Replace my cart with D2118", "Replace everything");
+  await expect(page.getByRole("button",{name:"Yes, place order"})).toHaveCount(0);
+  await send("no", "No changes");
+  expect(await view()).toMatchObject({items,pending:null,cart:{version:placed.cart.version+1}});
+  await send("Clear my cart and add D2118", "Replace everything");
+  await page.reload();
+  await page.getByRole("button",{name:"Replace cart"}).click();
+  await expect(page.locator(".reply").last()).toContainText("fresh preview");
+  const replaced = await view();
+  expect(replaced).toMatchObject({items:[items[1]],total:272,cart:{version:placed.cart.version+2}});
+  await send("wahi order dobara kar do", "replace karna hai");
+  expect((await post({action:"edit",version:replaced.cart.version,changes:[{id:"D2118",quantity:2}]})).ok()).toBeTruthy();
+  await send("haan", "changed");
+  expect((await view()).total).toBe(544);
+  await send("Reorder", "Replace everything");
+  await send("Show my cart", "₹544");
+  await send("yes", "fresh preview");
+  expect((await view()).total).toBe(544);
+  await send("Reorder", "Replace everything");
+  await send("yes", "₹816");
+  await send("yes", "fresh preview");
+  expect((await view()).orders).toHaveLength(1);
+  await send("Preview my cart", "₹816");
+  await send("yes", "PLACED");
+  expect((await view()).orders).toHaveLength(2);
+});
+
+test("repeat prices, consent, account ownership and current restrictions are rechecked", async ({page}) => {
+  const {send, view} = await startDosaTest(page);
+  await send("Hi, add D2114", "₹272");
+  await send("Preview my cart", "₹272");
+  await send("yes", "PLACED");
+  const before = await view();
+  await send("Repeat order " + randomUUID(), "Order not found");
+  const url = new URL(process.env.DATABASE_URL!);
+  expect(url.host).toBe("127.0.0.1:55432");
+  const sql = postgres(url.href);
+  try {
+    await sql`UPDATE dishes SET price=300 WHERE id='D2114'`;
+    await send("Repeat order " + before.orders[0].id, "₹272 → ₹300");
+    await send("no", "No changes");
+    expect(await view()).toMatchObject({items:[],cart:before.cart});
+    await send("Reorder", "Fill your cart");
+    await sql`UPDATE dishes SET price=301 WHERE id='D2114'`;
+    await send("yes", "Prices changed");
+    expect(await view()).toMatchObject({items:[],cart:before.cart});
+    await send("Reorder", "₹301");
+    await send("yes", "fresh preview");
+    await send("Replace my cart with D2118", "Replace everything");
+    await send("yes", "₹272");
+    const saved = await view();
+    await send("Reorder", "Replace everything");
+    await sql`UPDATE profiles SET diet='jain' WHERE owner=(SELECT owner FROM orders WHERE id=${before.orders[0].id})`;
+    await send("yes", "jain diet");
+    await send("Reorder", "jain diet");
+    expect(await view()).toMatchObject({items:saved.items,cart:saved.cart,pending:null});
+    expect((await view()).orders).toHaveLength(1);
+  } finally {
+    await sql`UPDATE dishes SET price=272 WHERE id='D2114'`;
+    await sql.end();
+  }
+});
 
 test("recall ranks older names, bounds context and strips private fields", () => {
   const turns = Array.from({length: 60}, (_, i) => ({

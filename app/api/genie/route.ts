@@ -6,6 +6,7 @@ import { database } from "../../../lib/db";
 import { commerce, Refusal } from "../../../lib/commerce";
 import { currentSession, json } from "../../../lib/session";
 import { no, quantityRequest, respond, yes } from "../../../lib/genie";
+import { basketRequest } from "../../../lib/agents/basket-request";
 import { checkoutLanguage, rememberTurn, resolveAnswer } from "../../../lib/agents/dialogue";
 import { optionRequest, relativeQuantity } from "../../../lib/agents/followups";
 import { cartAdvice } from "../../../lib/agents/advice";
@@ -118,9 +119,11 @@ export async function POST(req: Request) {
       try {
         const direct = yes.test(message) || no.test(message);
         const checkout = checkoutLanguage(message);
+        const basket = basketRequest(message, claim.menu);
         const advice = cartAdvice(message);
         const answer = dishAnswer(message, claim.menu, claim.previous.dialogue?.expecting === "explanation");
-        const decision = answer ? { intent: "food" as const, language: answer.language, resolution: "normal" as const }
+        const decision = basket ? { intent: "shopping" as const, language: basket.language, resolution: "normal" as const }
+          : answer ? { intent: "food" as const, language: answer.language, resolution: "normal" as const }
           : direct || checkout || advice || quantityRequest(message) || relativeQuantity(message) || optionRequest(message)
           ? { intent: "shopping" as const, language: checkout ?? (advice?.hindi ? "Hinglish" as const : claim.previous.language ?? "English"),
               resolution: resolveAnswer(claim.previous, direct ? (yes.test(message) ? "accept" : "decline") : "other") }
@@ -181,7 +184,7 @@ export async function POST(req: Request) {
           },
           claim.history,
           result => { card = result; },
-          decision.resolution === "search", another,
+          decision.resolution === "search", another, basket,
         );
         const topic = decision.resolution === "search" && claim.previous.offeredSearch
           ? claim.previous.dialogue?.topic ?? message : message;
@@ -197,9 +200,10 @@ export async function POST(req: Request) {
         if (streamed) send({ discard: true });
         streamed = false;
         delete state.pending;
+        delete state.proposal;
         text = error instanceof Refusal ? error.message : interruption(error, state.language) ?? recovery;
       }
-      const next = state.pending?.challenge ?? state.pending?.confirmation;
+      const next = state.pending?.challenge ?? state.pending?.confirmation ?? state.proposal?.token;
       const response = { steps, text, shown: next, card };
       await sql`UPDATE genie_turns SET response=${sql.json(response)},state=${sql.json(JSON.parse(JSON.stringify(state)))}
       WHERE owner=${owner} AND login_digest=${login} AND id=${id}`;

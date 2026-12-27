@@ -119,6 +119,22 @@ for (const date of ["2025-11-25", "2026-07-28"]) {
       expect((await restrict({ minutes: 30, spend: 300 })).menu[0].items[0].id).toBe(id);
       await add(1);
       await call("add_to_cart", { id }, "spend");
+      const saved = await call("view_cart");
+      const candidate = [{id:"D2118", quantity:1}];
+      const quoted = await call("view_cart", {candidate});
+      expect(quoted).toMatchObject({items:saved.items,version:saved.version,quote:{items:candidate,total:272}});
+      const replacement = [{...candidate[0], price:272}];
+      const version = saved.version;
+      await call("add_to_cart", {replacement}, "invalid");
+      await call("add_to_cart", {version,replacement,id}, "invalid");
+      await call("add_to_cart", {version:version-1,replacement}, "stale");
+      await call("add_to_cart", {version,replacement:[{...replacement[0],price:271}]}, "price");
+      await call("add_to_cart", {version,replacement:[...replacement,...replacement]}, "duplicate");
+      for (const [other, reason] of [["D2114","spend"],["D2103","allergen"],["D2121","diet"]]) {
+        await call("view_cart", {candidate:[...candidate,{id:other,quantity:1}]}, reason);
+        await call("add_to_cart", {version,replacement:[...replacement,{id:other,quantity:1,price:1}]}, reason);
+      }
+      expect(await call("view_cart")).toEqual(saved);
       await call("add_to_cart", { id: "D0001" }, "restaurant");
       await add(0);
       await restrict({ spend: 3000 });

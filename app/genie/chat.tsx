@@ -154,7 +154,8 @@ export default function Chat({ initial }: { initial: View }) {
   const spend = cart.cart.rules.spend;
   const strict = last?.price?.comparison === "lt" && last.price.value - 1 === spend;
   const limit = spend == null ? undefined : strict ? "under ₹" + last.price?.value : "up to ₹" + spend;
-  const shown = !offline && last?.shown === (cart.pending?.challenge ?? cart.pending?.id) ? last?.shown : undefined;
+  const proposal = last?.card?.kind === "cart" ? last.card.proposal : undefined;
+  const shown = !offline && (proposal || last?.shown === (cart.pending?.challenge ?? cart.pending?.id)) ? last?.shown : undefined;
   const active = !!rows.length;
   const entering = !reduced && active && firstSend.current === last?.id;
   const browse = <a href="/discover">Browse restaurants <ArrowUpRight size={15} aria-hidden/></a>;
@@ -197,7 +198,7 @@ export default function Chat({ initial }: { initial: View }) {
                   {list.length === 1 ? "Add to cart" : "Add #" + (index + 1)}
                 </button>)}
             </div>}
-          {turn === last && shown && <Consent second={!!cart.pending?.challenge}
+          {turn === last && shown && <Consent proposal={proposal} second={!!cart.pending?.challenge}
             disabled={disabled} reply={message => void submit(message, shown)}/>}
         </motion.article>)}
       </motion.div>}
