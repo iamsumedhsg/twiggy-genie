@@ -1,4 +1,4 @@
-import { checkProvider, interruption } from "./agents/provider-error";
+import { checkProvider, fetchInterpretation, interruption } from "./agents/provider-error";
 import "server-only";
 import { reservePair } from "./agents/budget";
 import { database } from "./db";
@@ -28,17 +28,19 @@ function provider(message: string, context: object, signal: AbortSignal) {
     const price = metered ? quote(body, input, output) : null;
     return {
       reserve: price?.reserve ?? 0,
-      async run() {
-        const response = await fetch(
+      async run(reserveRetry?: () => Promise<void>) {
+        const deadline = AbortSignal.any([signal, AbortSignal.timeout(28000)]);
+        const request = () => fetch(
           (env.AICREDITS_BASE_URL || "https://api.aicredits.in/v1").replace(/\/+$/, "") + "/chat/completions",
           {
             method: "POST",
-            signal: AbortSignal.any([signal, AbortSignal.timeout(28000)]),
+            signal: deadline,
             redirect: "error",
             headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
             body,
           },
         );
+        const response = reserveRetry ? await fetchInterpretation(request, deadline, reserveRetry) : await request();
         checkProvider(response);
         const { data, usage } = await parse(response);
         const delta = price ? price.charge(usage) - price.reserve : 0;
@@ -128,11 +130,18 @@ export async function interpret(message: string, context: object, signal: AbortS
   const { prepare, metered, cap } = provider(message, context, signal);
   const plan = prepare("plan_action_v1", "AICREDITS_");
   const extract = prepare("extract_restrictions_v1", "AICREDITS_EXTRACT_");
-  if (metered && !(await reservePair(database(), cap, extract.reserve, plan.reserve)))
-    throw new Refusal("allowance", "Chat allowance reached. Manual checkout is still available.");
-  const [r, a] = await Promise.allSettled([extract.run(), plan.run()]);
+  const reserve = async (amount: number, other = 0) => {
+    if (metered && !(await reservePair(database(), cap, amount, other)))
+      throw new Refusal("allowance", "Chat allowance reached. Manual checkout is still available.");
+  };
+  await reserve(extract.reserve, plan.reserve);
+  const [r, a] = await Promise.allSettled([
+    extract.run(() => reserve(extract.reserve)),
+    plan.run(() => reserve(plan.reserve)),
+  ]);
   for (const result of [r, a]) {
-    if (result.status === "rejected" && interruption(result.reason)) throw result.reason;
+    if (result.status === "rejected" && (interruption(result.reason) || result.reason instanceof Refusal))
+      throw result.reason;
   }
   return {
     extraction: r.status === "fulfilled" ? r.value : undefined,

@@ -1,4 +1,4 @@
-import { checkProvider, interruption } from "./provider-error";
+import { checkProvider, fetchInterpretation, interruption } from "./provider-error";
 ﻿import { z } from "zod";
 import { dialogue, type Exchange } from "./receipt";
 import { safety } from "./reconcile";
@@ -70,8 +70,9 @@ export async function routeChat(message: string, previous: State, history: Excha
       offeredSearch: previous.offeredSearch, pendingCheckout: !!previous.pending,
       question: previous.question,
     };
-    const response = await fetch(base.replace(/\/+$/, "") + "/chat/completions", {
-      method: "POST", redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(6000)]);
+    const response = await fetchInterpretation(() => fetch(base.replace(/\/+$/, "") + "/chat/completions", {
+      method: "POST", redirect: "error", signal: deadline,
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
       body: JSON.stringify({
         model, stream: false, max_completion_tokens: 512, reasoning_effort: "low",
@@ -81,7 +82,7 @@ export async function routeChat(message: string, previous: State, history: Excha
           {role: "user", content: JSON.stringify({message, context})},
         ],
       }),
-    });
+    }), deadline);
     checkProvider(response);
     if (!response.ok) throw Error("Classifier unavailable");
     const parsed = parseDecision(await response.json());

@@ -84,11 +84,23 @@ const fixtures: Record<string, Record<string, unknown>> = {
   "I am allergic to sesame": { action: "limits" },
 };
 let offlineRequests: string[] | undefined;
+let fault: { role: string; status: number; after?: string; exhaust?: () => Promise<void>; calls: string[] } | undefined;
 const provider = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
   const { messages, tools, model, stream } = JSON.parse(body);
   const { message, context } = JSON.parse(messages[1].content);
+  if (fault) {
+    const role = tools?.[0].function.name ?? (stream ? "casual" : "router");
+    const first = !fault.calls.includes(role);
+    fault.calls.push(role);
+    if (first && role === fault.role) {
+      await fault.exhaust?.();
+      if (fault.after) res.setHeader("Retry-After", fault.after);
+      res.writeHead(fault.status).end("data: {broken\n\n");
+      return;
+    }
+  }
   if (offlineRequests) {
     offlineRequests.push(message);
     res.writeHead(429).end();
@@ -729,6 +741,66 @@ test("cart reads and preview work offline but qualified requests still need revi
     expect((await view()).pending).toBeFalsy();
   } finally {
     offlineRequests = undefined;
+  }
+});
+
+for (const scenario of [
+  {role:"router", status:429, after:"1"},
+  {role:"plan_action_v1", status:503},
+  {role:"extract_restrictions_v1", status:504},
+]) {
+  test(`recover ${scenario.role} once and write the cart once`, async ({page}) => {
+    const {send, view} = await startDosaTest(page);
+    await expect(page.getByRole("button", {name:"Send message"})).toBeEnabled();
+    const before = await view();
+    fault = {...scenario, calls:[]};
+    try {
+      await send("Hi, add D2114", "₹272");
+      expect(fault.calls.sort()).toEqual(["router","extract_restrictions_v1","plan_action_v1",scenario.role].sort());
+      expect(await view()).toMatchObject({
+        cart:{version:before.cart.version+1}, items:[{id:"D2114",quantity:1}], orders:[],
+      });
+    } finally {
+      fault = undefined;
+    }
+  });
+}
+
+test("long throttles and malformed interpretation stop before any edit", async ({page}) => {
+  const {send, view} = await startDosaTest(page);
+  await expect(page.getByRole("button", {name:"Send message"})).toBeEnabled();
+  const before = await view();
+  try {
+    fault = {role:"router", status:429, after:"60", calls:[]};
+    await send("Hi, add D2114", "Rate limit");
+    expect(fault.calls).toEqual(["router"]);
+    fault = {role:"extract_restrictions_v1", status:200, calls:[]};
+    await send("Hi, add D2114", "interrupted");
+    expect(fault.calls.sort()).toEqual(["extract_restrictions_v1","plan_action_v1","router"]);
+    expect(await view()).toMatchObject({cart:{version:before.cart.version},items:[],orders:[]});
+  } finally {
+    fault = undefined;
+  }
+});
+
+test("an exhausted allowance blocks the planner retry", async ({page}) => {
+  const {send, view} = await startDosaTest(page);
+  const url = new URL(process.env.DATABASE_URL!);
+  expect(url.host).toBe("127.0.0.1:55432");
+  const sql = postgres(url.href);
+  const [prior] = await sql`SELECT micros FROM genie_spend`;
+  try {
+    // Simulate a concurrent turn consuming the remaining fixture allowance.
+    fault = {role:"plan_action_v1", status:503, calls:[], exhaust: async () => {
+      await sql`UPDATE genie_spend SET micros=10000000`;
+    }};
+    await send("Hi, add D2114", "allowance reached");
+    expect(fault.calls.sort()).toEqual(["extract_restrictions_v1","plan_action_v1","router"]);
+    expect(await view()).toMatchObject({items:[],orders:[]});
+  } finally {
+    fault = undefined;
+    await sql`UPDATE genie_spend SET micros=${prior.micros}`;
+    await sql.end();
   }
 });
 
