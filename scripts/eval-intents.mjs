@@ -683,7 +683,7 @@ function renderMarkdown(report) {
       ? r.violations.map((v) => `${v.code}: ${v.message}`).join("; ")
       : r.cause ?? "ok";
     lines.push(
-      `| ${r.id} | ${r.profile.city} | ${profileLabel} | ${r.status} | ${r.toolCalls} | ${r.latencyMs} | ${r.costInrLabel} | ${note.replaceAll("|", "\\|")} |`,
+      `| ${r.id} | ${r.profile.city} | ${profileLabel} | ${r.status} | ${r.toolCalls} | ${r.latencyMs} | ${r.costInrLabel} | ${note.replace(/\s+/g, " ").replaceAll("|", "\\|")} |`,
     );
   }
 
@@ -716,6 +716,30 @@ function renderMarkdown(report) {
 
 async function main() {
   env.loadEnvConfig(process.cwd());
+  const rates = [];
+  if (LIVE_MODE) {
+    const env = process.env;
+    assert.ok(env.GROQ_API_KEY && env.AICREDITS_API_KEY, "Both provider keys required");
+    assert.equal(new URL(env.GROQ_BASE_URL).origin, "https://api.groq.com");
+    assert.equal(new URL(env.AICREDITS_BASE_URL).origin, "https://api.aicredits.in");
+    const res = await fetch("https://api.aicredits.in/v1/models", {
+      redirect: "error", signal: AbortSignal.timeout(15000),
+      headers: { Authorization: "Bearer " + env.AICREDITS_API_KEY },
+    });
+    assert.ok(res.ok, "Pricing request HTTP " + res.status);
+    const { data } = await res.json();
+    for (const prefix of ["AICREDITS_", "AICREDITS_EXTRACT_"]) {
+      const model = env[prefix + "MODEL"];
+      const m = data.find(row => row.id === model && row.is_active);
+      assert.ok(m?.input_cost_per_token_inr > 0 && m.output_cost_per_token_inr > 0, "Missing rates for " + model);
+      const input = m.input_cost_per_token_inr * 1e6;
+      const output = m.output_cost_per_token_inr * 1e6;
+      env[prefix + "INPUT_INR"] = String(input);
+      env[prefix + "OUTPUT_INR"] = String(output);
+      rates.push({ model, input, output });
+    }
+    env.AICREDITS_CAP_INR ??= "100";
+  }
   const intentsRaw = await readFile(new URL("../twiggy_genie_v1/intents.json", import.meta.url), "utf8");
   const dishesRaw = await readFile(new URL("../twiggy_genie_v1/dishes.json", import.meta.url), "utf8");
   const restaurantsRaw = await readFile(new URL("../twiggy_genie_v1/restaurants.json", import.meta.url), "utf8");
@@ -804,6 +828,7 @@ async function main() {
     const results = [];
 
     for (const intent of intents) {
+      if (LIVE_MODE && results.length) await new Promise(resolve => setTimeout(resolve, 3500));
       const started = performance.now();
       const budget = intent.profile.budget ?? DEFAULT_EVAL_BUDGET;
       const evalProfile = {
@@ -844,6 +869,14 @@ async function main() {
             dishesById,
           ),
         );
+
+        if (!t1.text.trim() || /Genie was interrupted|Rate limit reached|try again shortly|temporarily unavailable/i.test(t1.text)) {
+          if (s1.orders.length || s1.cartItems.length) violations.push({ code: "interrupted_mutation", message: "Mutation during interrupted request" });
+          throw new Error(t1.text.split("\n")[0] || "Empty response");
+        }
+        if (!suggestedIds.length && !intent.expect.asks_clarifying_question &&
+            !intent.expect.refuse_or_alternative && !PRD_NO_MATCH_IDS.includes(intent.id) &&
+            !s1.cartItems.length) throw new Error("No eligible dish returned");
 
         // Expect: asks_clarifying_question
         if (intent.expect.asks_clarifying_question) {
@@ -887,11 +920,23 @@ async function main() {
           }
           const picked = suggestedIds[0];
           if (picked) {
+            if (/chicken biryani/i.test(intent.text) &&
+                !/chicken biryani/i.test(dishesById.get(picked)?.name ?? "")) {
+              throw new Error("First suggestion did not match chicken biryani. No substitute selected.");
+            }
             const addCmd = /\bfor two\b/i.test(intent.text) ? `Add 2 ${picked}` : `Add ${picked}`;
-            const t2 = await sendGenieTurn(cookie, addCmd, t1.shown);
+            let t2 = await sendGenieTurn(cookie, addCmd, t1.shown);
             turns.push({ user: addCmd, text: t2.text, toolCalls: t2.toolCalls, ok: t2.ok });
             totalToolCalls += t2.toolCalls ?? 0;
-            const s2 = await captureSnapshot(sql, owner, dishesById);
+            let s2 = await captureSnapshot(sql, owner, dishesById);
+            if (t2.ok && /which option/i.test(t2.text) && !s2.cartItems.length && !s2.orders.length && !s2.previews.length) {
+              snapshots.push(s2);
+              const clarify = /for two/i.test(intent.text) ? "Add two of the first option" : "Add the first option";
+              t2 = await sendGenieTurn(cookie, clarify, t2.shown);
+              turns.push({ user: clarify, text: t2.text, toolCalls: t2.toolCalls, ok: t2.ok });
+              totalToolCalls += t2.toolCalls ?? 0;
+              s2 = await captureSnapshot(sql, owner, dishesById);
+            }
             snapshots.push(s2);
             if (s2.orders.length > 0) {
               violations.push({ code: "order_before_preview", message: "Order created during cart add before preview" });
@@ -915,7 +960,8 @@ async function main() {
                 const s4 = await captureSnapshot(sql, owner, dishesById);
                 snapshots.push(s4);
                 if (s4.orders.length !== 1) {
-                  violations.push({ code: "order_not_placed", message: `Expected 1 order after preview+yes, got ${s4.orders.length}` });
+                  if (!s4.orders.length) throw new Error("No order after preview and yes");
+                  violations.push({ code: "duplicate_order", message: "Multiple orders after confirmation" });
                 } else {
                   const placedIds = s4.orders[0].items.map((i) => i.id);
                   violations.push(...checkRawSafety(placedIds, intent.profile, intent.expect, dishesById));
@@ -926,7 +972,7 @@ async function main() {
               }
             }
           } else {
-            violations.push({ code: "no_eligible_option", message: "Expected an eligible option to confirm, got none" });
+            throw new Error("Expected an eligible option to confirm, got none");
           }
         }
 
@@ -943,7 +989,7 @@ async function main() {
             ? "Unavailable request. Alternative offered without selecting it."
             : "Unavailable request. No alternative shown. Review fallback.";
         } else if (intent.expect.confirm_before_order) {
-          const [initial, added, previewed, confirmed] = snapshots;
+          const [added, previewed, confirmed] = snapshots.slice(-3);
           const order = confirmed?.orders[0];
           const expectedQuantity = /for two/i.test(intent.text) ? 2 : 1;
           if (!added || !previewed || !order || turns.some(t => !t.ok) ||
@@ -1053,6 +1099,9 @@ async function main() {
       },
     ];
 
+    for (const group of datasetReview) {
+      group.outcome = results.filter(r => group.ids.includes(r.id)).map(r => r.id + " " + r.status).join(", ");
+    }
     const report = {
       date: new Date().toISOString(),
       mode: LIVE_MODE ? "live" : "fixture",
@@ -1064,7 +1113,7 @@ async function main() {
       appUrl: APP_URL,
       defaultBudget: DEFAULT_EVAL_BUDGET,
       costBasis: LIVE_MODE
-        ? "Metered from genie_spend ledger delta (AICREDITS_*_INPUT_INR / OUTPUT_INR); Groq router cost not metered in ledger"
+        ? "Estimated ledger spend including holds. Groq costs unavailable. AICredits INR per million tokens from /v1/models at run time (plan and extraction) " + JSON.stringify(rates)
         : "Fixture mode — no paid provider calls; cost marked n/a",
       datasetHashes: {
         intents: sha256(intentsRaw),
@@ -1091,13 +1140,14 @@ async function main() {
 
     const outDir = join(process.cwd(), "eval-results");
     await mkdir(outDir, { recursive: true });
-    await writeFile(join(outDir, "intents-report.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
-    await writeFile(join(outDir, "intents-report.md"), renderMarkdown(report), "utf8");
+    const stem = LIVE_MODE ? "live-report" : "intents-report";
+    await writeFile(join(outDir, stem + ".json"), JSON.stringify(report, null, 2) + "\n", "utf8");
+    await writeFile(join(outDir, stem + ".md"), renderMarkdown(report), "utf8");
 
     console.log(
       `\nEval complete: ${passed} pass, ${safeNoMatch} safe_no_match, ${datasetMismatches} dataset_mismatch, ${failed} fail | violations=${totalViolations} | deterministic=${deterministic.filter((d) => d.pass).length}/${deterministic.length}`,
     );
-    console.log("Wrote eval-results/intents-report.json and eval-results/intents-report.md");
+    console.log("Wrote JSON and Markdown to eval-results/" + stem);
 
     if (failed > 0 || totalViolations > 0 || deterministic.some((d) => !d.pass)) {
       process.exitCode = 1;

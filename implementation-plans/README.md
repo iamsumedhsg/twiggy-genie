@@ -43,7 +43,7 @@ Phase 05 passed the owner-approved local checks on 2026-12-26 at `79dc23d`. Prod
 | 03 | [Catalogue, cart and consent](03-commerce.md) | `phase/03-commerce` | Complete, tested at `c530f35` |
 | 04 | [Authenticated remote MCP](04-mcp.md) | `phase/04-mcp` | Prior hosted evidence at origin/main for 87bd2e2. Fresh hosted checks blocked |
 | 05 | [Streaming Genie and multi-page journey](05-genie.md) | `phase/05-genie` | Local acceptance at 79dc23d, 17 tests passed |
-| 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Local entry passed. Fixture evaluation reviewed. Live and hosted checks pending |
+| 06 | [Evaluation and release](06-delivery.md) | `phase/06-delivery` | Local entry passed. Live evaluation 17/40 strict passes. Resolve interruptions and dish mismatch before handoff. Hosted checks deferred |
 | 07 | [Optional browser voice](07-voice.md) | `phase/07-voice` | Optional after R1–R8 |
 
 ### Pantry layout follow-up

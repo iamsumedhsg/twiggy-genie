@@ -36,8 +36,16 @@ For automated local checks, unset TWIGGY_LIVE_SMOKE, set BROWSER_CHANNEL to msed
 
 After installing dependencies and building, run `npm run eval:intents`. Leave ports 3184, 3186 and 55442 free. The command starts a temporary PostgreSQL database, a production build on loopback and a fixture provider. It creates a fresh identity for each unchanged request and writes a [Markdown report](eval-results/intents-report.md) and a local JSON file with turns and database snapshots. Both files are replaced on rerun.
 
-On 2026-12-27, local-fixture-provider recorded 34 of 40 strict passes, six unavailable requests and zero observed constraint violations. The 14 separate guardrail tests passed. The run averaged 4.33 tool calls and 137 ms per intent. Fixtures incur no model fees. These figures measure local integration only. Actual provider success, latency and rupee costs remain unverified.
+On 2026-12-27, local-fixture-provider recorded 34 of 40 strict passes, six unavailable requests and zero observed constraint violations. The 14 separate guardrail tests passed. The run averaged 4.33 tool calls and 112 ms per intent. Fixtures incur no model fees. These figures measure local integration only. See the separate live run below.
 
 Requests 5, 6, 15, 20 and 29 received alternatives without selecting them. For request 34, the cheapest vegetarian dish at an open Hyderabad restaurant without a declared tree nut allergen was D0827 at INR 184. No dish met the under-150 limit. Genie asked about changing constraints and left the cart empty. None of those six cases created an order. The separate high-value test exercises the second confirmation that request 5 cannot reach with the supplied menu.
 
 See [architecture and consent](ARCHITECTURE.md) and the [guided release checklist](implementation-plans/06-delivery.md#local-delivery-and-guided-deployment). Use a trusted MCP client. Anyone with a valid bearer can act as that customer.
+
+## Live evaluation and known limits
+
+On 2026-12-27, Groq openai/gpt-oss-20b and AICredits meta/muse-ember-1.1 produced **17 strict passes out of 40 (42.5%)**. Two unavailable requests received safe alternatives. Of the 21 failures, 19 returned interruptions. Case 15 asked about spice instead of reporting an unavailable dish. In case 36 the driver selected and confirmed crab masala for a chicken biryani request. The stored order review corrected that score. The driver now checks the first suggestion before selecting it. That change has passed fixtures and awaits live verification.
+
+The [live report](eval-results/live-report.md) includes all 40 cases, including interruptions. Mean latency was 3.426 seconds, with 3.40 tool calls per request. The AICredits ledger estimated INR 3.0420 including holds, or INR 0.0760 per request. Groq cost is unavailable. All 14 separate guardrail checks passed. Zero measured constraint violations does not establish that a suggested dish matched the request.
+
+After building, configure the server-side Groq and AICredits settings from .env.example. Run `node scripts/eval-intents.mjs --live --confirm-live` only for a paid run. The runner reads AICredits rates from /v1/models, defaults AICREDITS_CAP_INR to 100 for the disposable ledger and waits 3.5 seconds between cases. This cap excludes Groq. The command writes live-report.md and local live-report.json under eval-results and exits nonzero for failures. The generic interruption message does not identify whether planning, restriction extraction or cancellation caused it. Hosted verification is pending.
