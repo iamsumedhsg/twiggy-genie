@@ -1,5 +1,15 @@
 # Genie dialogue management
 
+## Displayed dish answers and casual replies, 2026-12-27
+
+Continued Phase 05 on `genie/routed-chat` from `4beb3e9`. At `ab5852a`, complete questions use the latest menu card in the current login's bounded history. The answer describes the values shown at search time. It makes no claim about current availability. Dish IDs distinguish variants. Compare rounded ETAs as displayed and include every tied winner. A reply to an explanation prompt stays read-only. Qualified requests still go through interpretation. Casual replies use recent turns to vary approved phrases.
+
+With installed dependencies run `npm.cmd run typecheck`, `npm.cmd run build` and `$env:BROWSER_CHANNEL='msedge'; $env:TWIGGY_LIVE_SMOKE='0'; node scripts/test-database.mjs --accounts` outside the Windows sandbox for PostgreSQL user lookup. The runner sets DATABASE_URL and TOKEN_KEY, migrates disposable PostgreSQL, seeds and verifies twice and serves Next on port 3174 with fixture providers.
+
+At /signup create a vegetarian account with a ₹500 budget. At /genie send “Hi, add D2114” then “Show me two cheaper options”. Reload, ask “Why this?”, reload and answer “2”. Check the second ID and unchanged cart version. Send “Explain the second one”, “Compare first and second” and “Kaunsa sasta hai?”. Check names, IDs, restaurants, prices, rounded minutes, spice levels and ratings against the cards. Say “hello” before and after reload. Preview the cart, ask “Which one is spicier?” and reply “yes”. Expect different greetings, a fresh preview requirement, the original ₹272 cart and no order.
+
+The 48-test baseline passed. Typecheck, build, both seed checks and all 50 final tests passed in the local setup above. Edge confirmed the walkthrough, including the numeric clarification, and prior journeys at 390 and 1440 px. Both MCP protocol versions passed. Unit checks covered ties, duplicate names and mixed requests. No hosted deployment or live model calls.
+
 ## Transient model failures, 2026-12-27
 
 Continued Phase 05 on `genie/routed-chat` from `c9a8bf2`. At `01e463c`, only classification, restriction extraction and action planning retry once on a network fetch failure, HTTP 408, 500, 502, 503, 504 or a 429 with a short Retry-After. Wait hints above 2.5 seconds stop recovery. Each retry shares the first attempt's deadline and reserves its own cost when metering is enabled. Malformed responses, ranking, conversation and MCP calls stay outside the retry loop.
