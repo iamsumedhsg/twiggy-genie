@@ -12,7 +12,7 @@ export default defineConfig({
   timeout: live ? 120000 : 30000,
   expect: { timeout: live ? 20000 : 5000 },
   use: {
-    baseURL: live ? "https://twiggy-genie-iota-tawny.vercel.app" : "http://127.0.0.1:3174",
+    baseURL: live ? "https://twiggy-genie-v2.vercel.app" : "http://127.0.0.1:3174",
     channel: process.env.BROWSER_CHANNEL,
   },
   webServer: live ? undefined : {

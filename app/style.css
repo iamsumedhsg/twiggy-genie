@@ -1,4 +1,5 @@
-﻿:root {
+﻿@scope (:root:not(:has(.twiggy-docs))) {
+:scope {
   color-scheme: dark;
   --bg: #17120f;
   --panel: #201a17;
@@ -376,4 +377,103 @@ footer { padding-bottom: 40px }
 @media(max-width:800px) {
   .delivery-float { bottom:calc(87px + env(safe-area-inset-bottom)) }
   nav + main:has(+ .delivery-float) { height:calc(100dvh - 140px - env(safe-area-inset-bottom)) }
+}
+
+/* Keep cart and order shortcuts clear of the chat composer and bottom navigation. */
+.cart-float {
+  position: fixed; z-index: 6; right: 26px; bottom: 24px; min-height: 54px; padding: 0 21px;
+  gap: 13px; border-radius: 40px; font: 700 16px var(--display);
+  box-shadow: 0 8px 30px #100b0780, inset 0 1px #fff5;
+}
+.cart-float .bag { position:relative; display:grid; place-items:center }
+.cart-float b { position:absolute; left:12px; top:-9px; min-width:18px; line-height:18px; font-size:11px;
+  padding-inline:4px; background:var(--bg); color:var(--amber); border-radius:16px }
+.cart-float strong { border-left:1px solid #4a280044; padding-left:12px; font-size:15px }
+.cart-float:disabled { opacity:1; cursor:progress }
+.cart-toast.feedback:not(:empty) {
+  position:fixed; z-index:7; top:auto; bottom:88px; right:26px; margin:0; padding:10px 15px;
+  max-width:min(360px,90vw); box-shadow:0 6px 16px #0004; border:1px solid var(--line)
+}
+:scope:has(#cart-drawer[open]), body:has(#cart-drawer[open]) main { overflow:hidden }
+#cart-drawer {
+  --slide:translateX(100%);
+  position:fixed; inset:0; margin:0 0 0 auto; padding:0; width:min(500px,96vw); max-width:none;
+  height:100dvh; max-height:100dvh; background:var(--panel); color:var(--text); border:0;
+  border-left:1px solid var(--line); overflow:hidden; box-shadow:-16px 0 56px #0004;
+}
+#cart-drawer[open] { display:flex; flex-direction:column }
+#cart-drawer::backdrop { background:#100b08a8; backdrop-filter:blur(4px) }
+.basket-title { display:flex; align-items:center; gap:12px; padding:18px 24px; border-bottom:1px solid var(--line) }
+.basket-title > svg { color:var(--amber) }
+.basket-title h2 { font-size:26px }
+.basket-title button { margin-left:auto; border-radius:50%; background:var(--raised); color:var(--text); padding:12px }
+.basket-scroll { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; padding:0 24px calc(28px + env(safe-area-inset-bottom)) }
+.basket-scroll .cart { margin:22px 0 0; max-width:none }
+.basket-scroll .feedback:not(:empty) { margin:14px 0 0; border:1px solid var(--line); padding:10px 14px }
+.basket-empty { display:grid; justify-items:center; padding:36px 0 20px; color:var(--sub) }
+.basket-empty p { font:650 20px var(--display); margin:14px 0 }
+.basket-scroll .preview-button { flex:1 }
+.basket-item { display:flex; justify-content:space-between; align-items:baseline; gap:14px; margin-bottom:14px }
+.basket-item strong { font:650 17px var(--display) }
+.basket-item b { color:var(--amber); white-space:nowrap }
+.basket-item small { display:block; margin-top:4px }
+.basket-scroll .quantity-tools { gap:6px }
+.basket-scroll .quantity-tools input { width:62px; margin:0; text-align:center; height:44px; padding:6px; appearance:textfield }
+.quantity-tools input::-webkit-inner-spin-button { appearance:none }
+.basket-scroll .quantity-tools button { padding:10px; border:1px solid var(--line); background:var(--raised); color:var(--text) }
+.basket-scroll .quantity-tools button[type=submit], .basket-scroll .quantity-tools button:not([type]) { margin-left:auto; color:var(--amber); border:none; background:none }
+.basket-scroll .quantity-tools button:last-child { color:var(--sub); border:none; background:none }
+@media(max-width:410px) { .basket-scroll .quantity-tools button { padding:6px 4px } }
+.basket-scroll .total { font-size:22px }
+.basket-scroll .total span { color:var(--amber) }
+.basket-scroll #orders { border-top:1px solid var(--line); margin-top:28px; padding-top:8px }
+#discover .heading span { margin-left:auto }
+@media (min-width:801px) {
+  main:has(.cart-float) .results { padding-bottom:85px; scroll-padding-bottom:85px }
+  main:has(.cart-float) footer, main:has(.cart-float) .settings, main:has(.cart-float) .deliveries { padding-bottom:100px }
+}
+@media (min-width:801px) and (max-width:1260px) {
+  main:has(.cart-float) .conversation .composer { padding-bottom:88px }
+}
+@media(max-width:800px) {
+  nav + main:has(.cart-float) { height:calc(100dvh - 144px - env(safe-area-inset-bottom)) }
+  .cart-float { bottom:calc(87px + env(safe-area-inset-bottom)); right:4vw; min-height:46px; gap:10px; font-size:14px; padding:0 16px }
+  .cart-float strong { padding-left:8px; font-size:14px }
+  .cart-toast.feedback:not(:empty) { bottom:calc(142px + env(safe-area-inset-bottom)); right:4vw }
+  main:has(.cart-float) + .delivery-float { left:4vw; transform:none; max-width:45vw }
+  main:has(+ .delivery-float) .cart-float:has(strong) > span:nth-child(2) { display:none }
+  .delivery-ring { flex:none }
+  #cart-drawer { --slide:translateY(100%); margin:auto 0 0; width:100vw; height:fit-content; max-height:92dvh;
+    border-radius:24px 24px 0 0; border:1px solid var(--line); border-bottom:0 }
+  .basket-title { padding:12px 18px }
+  .basket-scroll { padding-inline:18px }
+  #discover .heading span { margin-left:0 }
+}
+@media (prefers-reduced-motion:no-preference) {
+  @view-transition { navigation:auto }
+  ::view-transition-old(root) { animation:fade-away .15s ease-in both }
+  ::view-transition-new(root) { animation:fade-in .22s ease-out both }
+  nav { view-transition-name:site-nav }
+  .cart-float { view-transition-name:cart-trigger }
+  .delivery-float { view-transition-name:delivery-trigger }
+  button,nav a,.heading a,.delivery-float,.delivery li span,.restaurant,.food,input,textarea,select {
+    transition:background-color .2s, color .2s, border-color .2s, box-shadow .2s, opacity .18s, filter .18s, transform .25s, translate .2s
+  }
+  button:enabled:active { translate:0 1px }
+  .cart-float:enabled:hover,.delivery-float:hover { translate:0 -3px }
+  .basket-scroll,.results { scroll-behavior:smooth }
+  #cart-drawer[open] { animation:drawer-in .32s cubic-bezier(.2,.8,.2,1) both }
+  #cart-drawer[open]::backdrop { animation:fade-in .24s both }
+  #cart-drawer[data-closing=true] { animation:drawer-out .2s ease-in both; pointer-events:none }
+  #cart-drawer[data-closing=true]::backdrop { animation:fade-away .2s both }
+  .cart-float b,.cart-float strong,.cart-toast,.review,.food,.delivery-top h2,details[open] > :not(summary) {
+    animation:rise-in .23s ease-out both
+  }
+}
+@keyframes drawer-in { from { transform:var(--slide) } to { transform:none } }
+@keyframes drawer-out { to { transform:var(--slide) } }
+@keyframes fade-in { from { opacity:0 } }
+@keyframes fade-away { to { opacity:0 } }
+@keyframes rise-in { from { opacity:0; translate:0 5px } }
+
 }

@@ -36,6 +36,8 @@ export async function purchase(page: Page) {
   await expect(page.locator(".feedback")).toContainText("contains peanut");
   await find("D2114");
   await button("Add D2114").click();
+  await expect(page.locator(".cart-float")).toContainText("₹544");
+  await page.locator(".cart-float").click();
   await expect(page.locator(".total")).toContainText("₹544");
   await page.reload();
   await expect(page.getByLabel("Quantity")).toHaveValue("2");
@@ -46,7 +48,7 @@ export async function purchase(page: Page) {
   await expect(page.getByLabel("Quantity")).toHaveValue("3");
   await preview();
   const other = await page.context().newPage();
-  await other.goto("/discover");
+  await other.goto("/discover#cart");
   await other.getByLabel("Quantity").fill("2");
   await other.getByText("Update", { exact: true }).click();
   await expect(other.locator(".total")).toContainText("₹544");
@@ -70,7 +72,10 @@ export async function purchase(page: Page) {
   await button("Confirm cancellation").click();
   await expect(page.getByText("CANCELLED", { exact: true })).toBeVisible();
   await expect(page.locator(".delivery-float")).toHaveCount(0);
+  await button("Close cart").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await find("D2118");
+  await page.locator(".cart-float").click();
   await change(8);
   await preview();
   await accept();
@@ -82,10 +87,13 @@ export async function purchase(page: Page) {
   await accept("Confirm again");
   await expect(page.getByText(/Order ID /)).toHaveCount(2);
   await expect(page.getByText("Your cart is empty.")).toBeVisible();
+  await button("Close cart").click();
   await page.getByRole("link", { name: "Profile" }).click();
   await expect(page.locator(".delivery-float")).toBeVisible();
   await expect(page.locator(".orders article")).toHaveCount(2);
   await expect(page.locator(".orders")).toContainText("CANCELLED");
   await page.getByRole("link", { name: "Track or cancel orders" }).click();
   await expect(page.locator("#orders")).toBeInViewport();
+  await button("Close cart").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 }

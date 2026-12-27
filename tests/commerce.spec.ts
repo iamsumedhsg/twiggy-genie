@@ -57,12 +57,15 @@ for (const width of [390, 1440])
       await expect(page).toHaveURL(/discover#cart$/);
       await expect(page.getByText(/Deliver to 42 Test Road/)).toBeVisible();
       await expect(page.locator(".destination")).toContainText("Bengaluru city centre");
+      await page.getByRole("button",{name:"Close cart"}).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       await page.getByLabel("Dish name or ID").fill("D0001");
       await page.getByRole("button", {name:"Search menu"}).click();
       const add = page.getByRole("button",{name:"Add D0001",exact:true});
       await add.click();
       await page.getByText("Keep cart",{exact:true}).click();
-      await expect(page.locator(".total")).toContainText("₹2176");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.locator(".cart-float")).toContainText("₹2176");
       await add.click();
       await page.getByText("Replace cart",{exact:true}).click();
       await expect(page.locator(".total")).toContainText("₹343");

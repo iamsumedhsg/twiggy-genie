@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { currentUser } from "../../lib/session";
 import { database } from "../../lib/db";
 import type { Profile } from "../../lib/profile";
-import { commerce } from "../../lib/commerce";
+import { cartView } from "../../lib/cart-view";
 import { Logout } from "../request";
 import Editor, { TokenPanel } from "./editor";
 
@@ -14,7 +14,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
   const [profile] = await database()<Profile[]>`SELECT city,address,lat,lng,diet,budget,allergens,unsupported
     FROM profiles WHERE owner = ${owner}`;
   const [user] = await database()`SELECT email FROM users WHERE id = ${owner}`;
-  const view = profile && await commerce(database(), owner, { action: "view" });
+  const view = profile && await cartView(owner);
   const rules = (await searchParams).review === "limits" ? view?.cart?.rules : undefined;
   const review = rules && profile ? {
     ...profile,
@@ -34,7 +34,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
       <div className="side">
         {profile ? <TokenPanel /> : <section className="panel">
           <h2><CodeXml aria-hidden/>Developer options</h2>
-          <p>Save your profile to connect an MCP client to Twiggy.</p>
+          <p>Save your profile to connect an MCP client to Twiggy. <a href="/docs/mcp">MCP guide</a></p>
         </section>}
         <section className="panel orders">
           <h2><ReceiptText aria-hidden/>Recent orders</h2>

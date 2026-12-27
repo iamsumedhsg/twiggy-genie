@@ -1,0 +1,70 @@
+@import "tailwindcss" source(none);
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+@source "./";
+
+:root:has(.twiggy-docs) {
+  --color-fd-primary: #a33d0c;
+  --color-fd-background: #fffdf9;
+  --color-fd-card: #fff8ee;
+  --color-fd-muted: #f7f2ea;
+  --color-fd-primary-foreground: white;
+}
+:root.dark:has(.twiggy-docs) {
+  --color-fd-primary: #ffb872;
+  --color-fd-background: #17120f;
+  --color-fd-card: #241c17;
+  --color-fd-muted: #322721;
+  --color-fd-primary-foreground: #17120f;
+}
+body:has(.twiggy-docs) {
+  background: var(--color-fd-background);
+  color: var(--color-fd-foreground);
+  font-family: "Spline Sans Variable", sans-serif;
+}
+.twiggy-docs :is(h1, h2, h3, .brand) {
+  font-family: "Bricolage Grotesque Variable", sans-serif;
+  letter-spacing: -0.025em;
+}
+.twiggy-docs .brand {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+.twiggy-docs .brand svg {
+  color: var(--color-fd-primary);
+}
+.twiggy-docs :is(h1, td, code) {
+  overflow-wrap: anywhere;
+}
+.twiggy-docs pre {
+  width: 100%;
+  padding-inline: 1rem;
+}
+.twiggy-docs pre code {
+  white-space: pre-wrap;
+  font-family: "Fira Code", monospace;
+}
+.twiggy-docs article .not-prose h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.twiggy-docs article h2 {
+  scroll-margin-top: 6rem;
+}
+.twiggy-docs summary {
+  cursor: pointer;
+  color: var(--color-fd-primary);
+}
+.twiggy-docs .badge {
+  display: inline-block;
+  color: var(--color-fd-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid currentColor;
+  border-radius: 2em;
+  padding: 0.18rem 0.7rem;
+  margin-bottom: 1rem;
+}

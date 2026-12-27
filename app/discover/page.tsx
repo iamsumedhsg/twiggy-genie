@@ -32,8 +32,6 @@ export default async function Discover({ searchParams }: PageProps<"/discover">)
       </section>
     </div>;
   }
-  const initial = await commerce(database(), owner, { action: "view" });
-  if (!initial.cart) throw new Error("Missing cart");
   const { menu } = await commerce(database(), owner, { action: "search", filters: { city: profile.city } });
-  return <Kitchen initial={initial} city={profile.city} initialMenu={menu}/>;
+  return <Kitchen city={profile.city} initialMenu={menu}/>;
 }

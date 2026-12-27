@@ -1,5 +1,9 @@
 # Twiggy Genie implementation tracker
 
+2026-12-27. [Twiggy Genie](https://twiggy-genie-v2.vercel.app/genie) is live. Public routes checked. See [Phase 06](06-delivery.md#live-deployment) for remaining hosted checks.
+
+2026-12-27. Phase 06 Fumadocs guide and MCP annotations verified locally on phase/06-delivery. See [delivery evidence](06-delivery.md) for the Windows Inspector CLI exit issue. Hosted checks remain paused.
+
 2026-12-27. Floating delivery status passed the 65 local tests and a separate two-tab walkthrough at 86226fb. See [Phase 06](06-delivery.md).
 
 2026-12-27. Manual checkout and delivery passed locally at d79eed5 on phase/06-delivery. See [Phase 06 evidence](06-delivery.md). Genie provider work is deferred. Production remains paused.

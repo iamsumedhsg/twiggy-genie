@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
 import assert from "node:assert/strict";
 
-const baseURL = "https://twiggy-genie-iota-tawny.vercel.app";
+const baseURL = "https://twiggy-genie-v2.vercel.app";
 const entry = pathToFileURL(process.argv[2]).href;
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
 const page = await browser.newPage({ baseURL });

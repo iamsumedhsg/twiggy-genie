@@ -87,7 +87,7 @@ export function TokenPanel() {
   const [token, setToken] = useState("");
   const { send, pending, message, setMessage } = useRequest();
   return <section className="panel developer"><h2><CodeXml aria-hidden/>Developer options</h2>
-    <p>Connect a trusted MCP client using Streamable HTTP and a bearer token.</p>
+    <p>Connect a trusted MCP client using Streamable HTTP and a bearer token. <a href="/docs/mcp">MCP guide</a></p>
     <label>Server URL<input readOnly value={endpoint} onFocus={e => e.target.select()} /></label>
     <p>Keep your token private. It lets clients edit your cart and place orders. Reveal creates a token if needed.</p>
     {token && <p><code>{token}</code></p>}

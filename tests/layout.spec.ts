@@ -42,8 +42,11 @@ for (const width of [390, 1440]) {
     await expect(first).not.toContainText(id);
     await first.getByRole("button", { name: /Previous dishes/ }).click();
     await expect(first).toContainText(id);
-    await page.getByRole("link", { name: /View cart/ }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: /Your cart/ }).click();
     await expect(page.getByText("Your cart is empty.")).toBeInViewport();
+    await capture("cart");
+    await page.getByRole("button", { name: "Close cart" }).click();
     await page.getByRole("link", { name: "Profile" }).click();
     await expect(page.getByText("Recent orders")).toBeVisible();
     await expect(page).toHaveTitle("Twiggy");

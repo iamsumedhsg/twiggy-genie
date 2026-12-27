@@ -32,7 +32,7 @@ for (const width of [390, 1440])
       await expect(page.locator(".cart")).toContainText("2 × Mysore Masala Dosa", {timeout: 12000});
       await expect(page.locator(".total")).toContainText("544");
       await expect(page.locator(".thread article")).toHaveCount(0);
-      await page.goto("/discover");
+      await page.goto("/discover#cart");
       await page.getByRole("button", { name: "Refresh" }).click();
       await expect(page.getByLabel("Quantity")).toHaveValue("2");
       await expect(page.locator(".total")).toContainText("544");
@@ -46,6 +46,7 @@ for (const width of [390, 1440])
       await expect(page.getByText("Order ID " + order.id)).toBeVisible();
       await call("cancel_order", { order: order.id });
       await expect(page.getByText("CANCELLED", {exact:true})).toBeVisible({timeout:12000});
+      await page.getByRole("button",{name:"Close cart"}).click();
       await page.goto("/profile");
       await page.getByText("Revoke token").click();
       await expect(page.getByText("Token revoked.")).toBeVisible();
@@ -76,6 +77,15 @@ for (const date of ["2025-11-25", "2026-07-28"]) {
     try {
       await client.connect(transport);
       const { tools } = await client.listTools();
+      const summary = await (await request.get("/llms.txt")).text();
+      for (const tool of tools) {
+        expect(summary).toContain("/docs/mcp/tools/"+tool.name);
+        const entry = summary.split("\n\n").find(block => block.startsWith("## "+tool.name+" "));
+        expect(JSON.parse(entry!.split("\nInputs: ")[1])).toEqual(tool.inputSchema);
+        const read = ["get_menu", "view_cart", "track_order"].includes(tool.name);
+        expect(tool.annotations?.readOnlyHint).toBe(read);
+        if (!read) expect(tool.annotations?.destructiveHint).toBe(true);
+      }
       expect(transport.protocolVersion).toBe(date);
       expect(tools.map((t) => t.name)).toEqual([
         "search_restaurants",

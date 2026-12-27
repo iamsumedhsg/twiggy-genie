@@ -33,8 +33,8 @@ const cart = totals.extend({
   rules: z.object({
     diets: z.array(z.string()),
     allergens: z.array(z.string()),
-    spend: z.number().nullish(),
-    minutes: z.number().nullish(),
+    spend: z.number().describe("Maximum cart total in INR, inclusive").nullish(),
+    minutes: z.number().describe("Maximum delivery time in minutes, inclusive").nullish(),
   }),
 });
 const order = z.object({
@@ -52,8 +52,7 @@ const receipt = z.object({
 const failure = z.object({ reason: z.string(), message: z.string() });
 const orderId = z.strictObject({ order: z.uuid() });
 
-function definitions(sql: Sql, owner: string) {
-  const run = (input: Command) => commerce(sql, owner, input);
+function definitions(run: (input: Command) => ReturnType<typeof commerce>) {
   async function current() {
     const { cart, items, total, eta, orders } = await run({ action: "view" });
     if (!cart) throw Error("Missing cart");
@@ -71,6 +70,10 @@ function definitions(sql: Sql, owner: string) {
     return {
       spec: {
         name,
+        // Search can clear limits and preview can invalidate prior consent.
+        annotations: ["get_menu", "view_cart", "track_order"].includes(name)
+          ? { readOnlyHint: true }
+          : { readOnlyHint: false, destructiveHint: true },
         description:
           description +
           " Prices are INR, times in minutes. On refusal show message and respect reason (e.g. diet).",
@@ -210,9 +213,13 @@ function definitions(sql: Sql, owner: string) {
   ];
 }
 
+export function toolSpecs() {
+  return definitions(() => { throw Error("Documentation cannot execute tools"); }).map(t => t.spec);
+}
+
 export function orderingServer(sql: Sql, owner: string) {
   const server = new Server({ name: "twiggy", version: "1.0.0" }, { capabilities: { tools: {} } });
-  const tools = definitions(sql, owner);
+  const tools = definitions(input => commerce(sql, owner, input));
   server.setRequestHandler("tools/list", () => ({ tools: tools.map((t) => t.spec) }));
   server.setRequestHandler("tools/call", async ({ params }) => {
     try {

@@ -1,3 +1,4 @@
+import { useCart } from "../cart";
 ﻿import { motion, useReducedMotion } from "framer-motion";
 import { Check, ChevronDown, Clock3, Flame, MapPin, ReceiptText, ShoppingBag, Star, Truck, X } from "lucide-react";
 import type { ChatCard } from "../../lib/agents/cards";
@@ -60,6 +61,7 @@ export function Consent({ second, disabled, reply, proposal }: {
 export function LiveCart({ cart, limit, offline }: { cart: View; limit?: string; offline: boolean }) {
   const { minutes, allergens, diets } = cart.cart.rules;
   const count = cart.items.reduce((n, item) => n + item.quantity, 0);
+  const {openCart} = useCart();
   const order = cart.orders[0];
   const reduced = useReducedMotion();
   return <aside className="cart" aria-label="Your cart">
@@ -80,7 +82,7 @@ export function LiveCart({ cart, limit, offline }: { cart: View; limit?: string;
         {order && <a href={"/orders?id=" + order.id}>{order.status} · Order ID {order.id}</a>}
         {limit && <span>Order limit {limit}</span>}
         {minutes != null && <span>Within {minutes} min</span>}
-        <a href="/discover#cart">Edit cart</a>
+        <button type="button" onClick={openCart}>Edit cart</button>
       </div>
     </details>
     {(allergens.length > 0 || diets.length > 0) && <div className="limits">

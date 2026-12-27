@@ -1,7 +1,10 @@
 Twiggy Genie progress report
 
 Current status
-Phase 06 checkout, delivery and floating status verified locally at 86226fb on phase/06-delivery. Production paused. Guided deployment follows local delivery.
+Phase 06 reviewer documentation, environment template and custom favicon verified locally. The favicon and updated hosted guide await redeployment.
+Phase 06 is live at https://twiggy-genie-v2.vercel.app/genie. Deploy from the repository root. Public links checked. Authenticated walkthroughs pending.
+Checkout, delivery, the dark theme and both MCP protocol versions passed local checks. Windows Inspector CLI discovery returned the tool list but exited abnormally.
+The primary checkout now has the Phase 06 dependencies. Typecheck and production build passed after switching branches.
 
 Frontend progress
 A floating shortcut follows the newest active delivery on all signed-in pages and across tabs.
@@ -18,7 +21,7 @@ Verification and blockers
 65 browser and application checks passed. Fixture evaluation gave 34 strict passes, six unavailable and 14 guardrail checks passed. Live result 17/40 strict passes with 19 interruptions. Hosted verification pending.
 
 Next session
-Genie model work is deferred. Review the remaining Phase 06 checks before guided deployment.
+Genie model work is deferred. Verify the hosted guide after redeployment and complete Phase 06 hosted checks.
 
 Session history (append dated entries; preserve earlier entries)
 
@@ -205,3 +208,36 @@ Genie provider reliability deferred by owner. Keep Phase 06 open for remaining r
 On phase/06-delivery at 86226fb added the signed-in floating delivery shortcut, shared owner-scoped polling, cross-window refresh, active count and receipt links. It follows the newest active order and disappears after the last cancellation or delivery.
 npm.cmd run typecheck, npm.cmd run build and node scripts/test-database.mjs --accounts passed with BROWSER_CHANNEL=msedge, TWIGGY_LIVE_SMOKE=0 and local TEMP/TMP. Both seeds verified and 65 tests passed on disposable PostgreSQL. At 390 and 1440 px checked Discover, Profile, Chat and Orders, the active receipt link, every delivery stage and final removal. Reviewed float-chat screenshots. Separately ran tests/delivery-window.spec.ts in Edge against the same loopback server on port 3174. An already open chat followed two orders in a second tab, then fell back to the first and cleared on cancellation. TypeScript and Git whitespace checks passed.
 No new blocker. Production remains paused. Keep Genie work deferred and finish the Phase 06 review before guided deployment.
+
+2026-12-27 | Local build repair after switching branches
+The primary checkout lacked framer-motion, ai and @ai-sdk/openai-compatible. Ran npm.cmd install --no-save --prefer-offline --no-audit --no-fund --fetch-retries=0. Application code and dependency manifests stayed unchanged.
+Verified every direct dependency version against package-lock.json. npm.cmd run typecheck and npm.cmd run build passed. The running dev server returned 200 for /login and redirected signed-out requests for /genie, /discover, /orders and /profile to /login.
+No remaining build blocker. Continue the Phase 06 review with Production paused.
+
+
+2026-12-27 | Phase 06 MCP documentation and annotations
+Working tree on phase/06-delivery based on d663809. Integrated Fumadocs UI and Core using TSX pages with a shared tool registry, code tabs, search, safety guidance, Profile and README links and /llms.txt. Preserved the eight tools and bearer auth. Added conservative annotations and descriptions for nullable limits.
+npm.cmd run typecheck and npm.cmd run build passed. Port 55432 was occupied. Ran node temp/docs-check/check.mjs --accounts using disposable PostgreSQL on 55439, a temporary copy of the harness and tests with corresponding port and import paths, local TEMP/TMP, TWIGGY_LIVE_SMOKE=0 and BROWSER_CHANNEL=msedge. Both seeds verified. 68/69 passed initially. Changed the legacy schema assertion from JSON string ordering to parsed equality. The 10 targeted checks passed on rerun including both MCP versions, guardrails, accounts, docs and simulated Inspector flow. Did not rerun the entire suite after the correction.
+At 390 and 1440 px checked /docs/mcp, quickstart tabs, copy and tool schemas. Verified desktop theme and search. Use localhost:3000 for development because Next blocked live reload on the numeric loopback origin. Inspector 2.13.0 CLI returned eight tools, and every individual call succeeded through placement, tracking and cancellation. Stricter process checks reproduced a Windows libuv assertion after tools/list output with and without --strict. SDK discovery passed. Recheck Inspector on the hosted endpoint during guided deployment. No live Claude or Cursor walkthrough. ChatGPT account linking still needs OAuth. Keep Production paused.
+
+
+2026-12-27 | Storefront colour regression
+On phase/06-delivery, corrected the scoped CSS root for storefront colours and cart scroll locking. Added computed colour checks to tests/foundation.spec.ts. Edge reproduced missing colour variables before the fix and verified #17120f backgrounds and #ece0db text after it. npm.cmd run build passed. All six checks passed via node temp/docs-check/check.mjs --accounts docs.spec.ts foundation.spec.ts layout.spec.ts on disposable port 55439 at 390 and 1440 px. No new blocker. Keep production paused pending guided deployment and hosted verification.
+
+2026-12-27 | Fresh deployment preparation
+Created and linked a separate unpublished Vercel project in ref/twiggy-genie-v2 using the current Phase 06 working files. Verified Next.js, Node 24 and npm ci. Confirmed zero user relations on the owner-selected Singapore Neon database before running all five migrations. Seed and exact catalogue verification passed. Local dataset, typecheck and build passed. The local DATABASE_URL currently targets this new database.
+The ignored ref/configure-v2.mjs helper passed its read-only check. No production variables uploaded. Owner will control publication. Review the snapshot and credentials, configure variables, then deploy when ready. Override the old production test URL before hosted checks. Git history reconciliation and release acceptance remain outstanding.
+
+2026-12-27 | Vercel production settings
+Reproduced HTTP 400 Invalid JSON on the batch request. Switched the local helper to individual CLI writes over stdin and skipped existing names. Verified all 11 production-only settings and four sensitive flags on twiggy-genie-v2. No deployment started. Owner controls publication. Verify the new URL, browser journeys, providers and MCP after deployment.
+
+2026-12-27 | Root deployment
+Linked the repository root to twiggy-genie-v2 and backed up the old local link in .vercel/project-original.json. Updated .vercelignore. Vercel dry run detected Next.js at the root and included all app, library, migration, dataset, script and test files. Excluded ref and local secrets. No upload or deployment. Next step is owner publication from the root followed by hosted checks.
+
+2026-12-27 | Live deployment documentation
+Updated README, architecture, MCP client examples, llms.txt and release notes for the live Vercel URL. Checked public GET responses and sign-in redirects. The new guide requires redeployment. Authenticated checks and live model calls were outside this documentation update.
+Typecheck, production build and the local Edge guide test passed at 390 and 1440 px. Stopped the local test server manually after the assertions passed. Playwright exited successfully.
+
+2026-12-27 | Reviewer documentation and favicon
+Rewrote README and ARCHITECTURE with private reviewer signup, test tokens, provider evidence, usage log, system and data diagrams, checkout rules and trade-offs. Documented the environment template and added the amber bowl icon. No shared customer was created.
+Dataset check, typecheck and production build passed. Edge loaded the SVG from signup and the guide. Reviewed 16, 32 and 64 px renders. Verified 33 local Markdown links, 12 settings, 12 tables and eight tool names. No new blocker. Publish the root changes and verify the hosted journeys separately.

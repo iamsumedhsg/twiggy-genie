@@ -1,18 +1,13 @@
 import { redirect } from "next/navigation";
 import { ArrowUpRight, Send, Soup } from "lucide-react";
 import { currentUser } from "../../lib/session";
-import { database } from "../../lib/db";
-import { commerce } from "../../lib/commerce";
+import { cartView } from "../../lib/cart-view";
 import Chat from "./chat";
 
 export default async function Genie() {
   const owner = await currentUser();
   if (!owner) redirect("/login");
-  const [profile] = await database()`SELECT owner FROM profiles WHERE owner=${owner}`;
-  if (profile) {
-    const initial = await commerce(database(), owner, { action: "view" });
-    if (initial.cart) return <Chat initial={initial} />;
-  }
+  if (await cartView(owner)) return <Chat />;
   return (
     <section id="chat" aria-labelledby="welcome">
       <div className="composer">

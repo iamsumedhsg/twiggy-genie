@@ -1,4 +1,13 @@
 .env*
+.neon
+/.kiro
+/.vercel
+/.next
+/node_modules
+/ref
+/temp
+/inspo
+eval-results/*.json
 test-results/
 *.tsbuildinfo
 progressReport.txt

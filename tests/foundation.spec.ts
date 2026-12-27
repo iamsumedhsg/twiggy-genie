@@ -22,6 +22,8 @@ for (const width of [390, 1440]) {
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.goto("/profile");
     await expect(page).toHaveURL(/login$/);
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(23, 18, 15)");
+    await expect(page.locator("body")).toHaveCSS("color", "rgb(236, 224, 219)");
     await page.keyboard.press("Tab");
     await expect(page.getByText("Skip to content")).toBeFocused();
     await fits();
@@ -34,9 +36,13 @@ for (const width of [390, 1440]) {
     await page.getByText("Save profile").click();
     await expect(page.getByText("Send message")).toBeEnabled();
     await page.getByRole("link", { name: "Discover" }).click();
+    await expect(page.locator("body")).toHaveCSS("background-color", "rgb(23, 18, 15)");
+    await page.locator(".cart-float").click();
     await expect(page.getByText("Your cart is empty.")).toBeVisible();
     await expect(page.getByText("Preview order")).toBeDisabled();
     await fits();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".cart-float")).toBeFocused();
     await page.getByRole("link", { name: "Profile" }).click();
     await page.getByRole("button", { name: "Edit profile" }).click();
     await page.getByLabel("Delivery address").fill("Park Road");

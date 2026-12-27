@@ -1,69 +1,124 @@
-# Twiggy Genie Architecture
+# Twiggy Genie architecture
 
-Twiggy Genie is a single Next.js (App Router, TypeScript) application backed by PostgreSQL (Neon in production, disposable embedded PostgreSQL in local tests). All ordering — whether through the web UI (`/discover`), Genie chat (`/genie`), or an external MCP client (`/mcp`) — passes through the same transactional commerce authority.
+[Live app](https://twiggy-genie-v2.vercel.app/genie) · [MCP guide](https://twiggy-genie-v2.vercel.app/docs/mcp) · [Setup and evaluation](README.md)
 
-## Component boundaries
+Twiggy runs as one Next.js App Router application on Vercel in Singapore. Neon PostgreSQL stores customer and order state across requests. The central design decision is that **Genie can place an order only through the same eight MCP tools available to an external client**. Manual checkout calls the same commerce rules from an authenticated account route.
 
-```text
-Browser UI (/signup, /login, /profile, /discover, /genie)
-   ├── /api/account/[action]  ──► lib/session.ts, lib/profile.ts, lib/credentials.ts
-   ├── /api/eval/token        ──► creates isolated eval user + bearer token (POST only)
-   └── /api/genie (NDJSON)    ──► lib/agents/* (router, casual, compound, basket-request, followups)
-                                   │
-                                   ▼
-                              lib/genie.ts (InMemoryTransport MCP client)
-                                   │
-External MCP Client ──► /mcp ──► lib/mcp.ts (8 typed tools, 2025-11-25 & 2026-07-28)
-                                   │
-                                   ▼
-                            lib/commerce.ts (transactional rules, previews, orders)
-                                   │
-                                   ▼
-                         lib/menu.ts + PostgreSQL (Neon)
+## Request flow
+
+```mermaid
+flowchart TD
+    UI["Browser · Discover, Profile, Orders"] -->|Session cookie| Account["/api/account/[action]"]
+    Chat["Browser · Genie"] -->|Session cookie| Agent["/api/genie · streamed NDJSON"]
+    Agent <-->|Routing and conversation| Groq["Groq"]
+    Agent <-->|Planning and restrictions| Muse["AICredits · Muse Ember"]
+    Agent --> Client["Genie MCP client"]
+    Client -->|In-memory transport| MCP["orderingServer · eight tools"]
+    External["External MCP client"] -->|Bearer token| HTTP["/mcp · Streamable HTTP"]
+    HTTP --> MCP
+    Account -->|Cart and orders| Rules["commerce.ts · checks and transactions"]
+    Account -->|Identity and preferences| DB[("Neon PostgreSQL")]
+    MCP --> Rules
+    Rules --> Menu["menu.ts · catalogue queries"]
+    Menu --> DB
+    Rules --> DB
+    Agent -->|Conversation history| DB
 ```
 
-- **No private ordering path:** `lib/genie.ts` connects an `@modelcontextprotocol/client` via `InMemoryTransport` to the exact same `orderingServer(sql, owner)` exposed over HTTP at `/mcp`.
-- **Untrusted LLM boundary:** Groq (`GROQ_*`) handles contextual routing and tool-free social streaming. Muse Ember via AICredits (`AICREDITS_*`) handles text-only food discussion, restriction extraction (`extract_restrictions_v1`), action planning (`plan_action_v1`), and candidate ranking (`recommend_v1`). Neither model can mutate state directly; every proposal is validated against Zod schemas and executed through MCP tools.
-- **Provider-down resilience:** `/discover`, `/api/account/commerce`, and `/mcp` never depend on LLM availability. Deterministic cart reads, preview commands, and yes/no consent replies also bypass model calls.
+### Identity and access
+
+- **Browser.** [Session handling](lib/session.ts) derives a salted scrypt verifier from a password. A cookie identifies a session. The server looks up its digest and checks expiry before resolving the owner.
+- **External client.** [Profile credentials](lib/credentials.ts) store a token digest for authentication and an encrypted copy for later display. The server uses `TOKEN_KEY` to read that copy. Revocation removes access through the bearer. Treat the token as permission to order.
+- **Evaluation.** [POST /api/eval/token](app/api/eval/token/route.ts) creates a new user, profile and bearer in one transaction. The account has no password login. A reviewer can exercise the same tools without touching their personal basket.
+- **Ownership.** [The MCP endpoint](app/mcp/route.ts) resolves the bearer before constructing an owner-specific server. A client cannot select another account by adding an owner field to a tool call.
+
+### Conversation and tools
+
+[The chat route](app/api/genie/route.ts) streams newline-delimited JSON with progress and replies. Groq routes messages and handles casual conversation. AICredits handles restriction extraction, planning and recommendations. [Genie](lib/genie.ts) validates proposals and uses an in-memory MCP client connected to [the shared server](lib/mcp.ts). Each turn allows at most 12 tool calls. Social replies have no ordering tools.
+
+| Tool | Effect |
+| --- | --- |
+| `search_restaurants` | Finds candidates. Explicit `constraints` can also persist stricter diet and allergy rules or change numeric limits. |
+| `get_menu` | Reads a restaurant's dishes and supplied dietary labels. |
+| `add_to_cart` | Adds, sets or removes quantities. Replacing a basket requires review of its contents and prices. |
+| `view_cart` | Reads current items, totals and pending checkout information. |
+| `preview_order` | Rechecks the basket and stores a time-limited checkout snapshot. |
+| `place_order` | Requires a valid preview, approval and any additional acknowledgements. |
+| `track_order` | Computes status from placement time and the cancellation flag. |
+| `cancel_order` | Locks the order and rechecks whether preparation has started. |
+
+The [guide](lib/guide.ts) derives its reference from the same tool definitions. The server supports 2025-11-25 initialization and 2026-07-28 discovery.
 
 ## Data model
 
-Defined in `migrations/001_catalogue.sql` through `005_genie_session.sql`:
+The [five migrations](migrations) define the schema. Each customer gets at most one saved profile, personal credential and current cart. A cart can have many historical previews. Each preview can produce at most one order.
 
-| Table | Purpose |
-|---|---|
-| `restaurants` | 120 seeded restaurants (`R001`–`R120`), coordinates, `is_open`, cuisine, rating, `description` (never returned to tools/models) |
-| `dishes` | 3,000 seeded dishes (`D0001`–`D3000`), `veg_type`, `jain_friendly`, `spice_level` (0–5), `allergens[]`, `price`, `prep_minutes` |
-| `users`, `sessions` | Accounts (scrypt password verifier) and expiring cookie sessions (`twiggy`) |
-| `profiles` | City, delivery address/coordinates, `diet`, normalized `allergens[]`, `unsupported[]`, default `budget` |
-| `credentials` | SHA-256 digest of personal or eval bearer tokens (personal tokens stored AES-encrypted for reveal/copy; revocable) |
-| `carts`, `cart_lines` | Per-owner versioned cart (`version`, `restaurant`, additive `rules` JSONB) and line quantities |
-| `previews` | Expiring (10 min) snapshots (`pending`, `second`, `declined`, `consumed`) bound to `owner` and `cart.version`, optional `challenge` UUID for >₹2,000 |
-| `orders` | Placed orders linked uniquely to a `preview` (`UNIQUE(preview)` prevents duplicates), `placed` timestamp, `cancelled` flag, immutable `items` JSONB |
-| `genie_turns` | Per-owner, per-`login_digest` conversation turns (`request`, `response`, `state`, 30-min idle reset) |
-| `genie_spend` | Single-row prepaid metering ledger (`micros`) for non-production / evaluation harnesses |
+```mermaid
+erDiagram
+    users ||--o{ sessions : opens
+    users ||--o| credentials : authorizes
+    users ||--o| profiles : saves
+    profiles ||--o| carts : owns
+    restaurants ||--o{ dishes : offers
+    restaurants |o--o{ carts : supplies
+    carts ||--o{ cart_lines : contains
+    dishes ||--o{ cart_lines : identifies
+    carts ||--o{ previews : snapshots
+    previews ||--o| orders : confirms
+    profiles ||--o{ genie_turns : owns
+    sessions |o--o{ genie_turns : scopes
+```
 
-## Order and consent flow
+| Tables | Keys and important fields |
+| --- | --- |
+| [restaurants, dishes](migrations/001_catalogue.sql) | Original text IDs and `dishes.restaurant_id` preserve catalogue references. Prices are integer rupees. Location, opening state, preparation time and allergen labels support filtering. |
+| [users, sessions, credentials](migrations/002_accounts.sql) | UUID user IDs. The email and password verifier are either both present or both absent. Sessions use a digest primary key. Credentials use the owner as primary key and a unique digest. |
+| [profiles](migrations/002_accounts.sql) | Owner, city, address, coordinates, diet, known and unsupported allergens, default budget. |
+| [carts, cart_lines](migrations/003_commerce.sql) | One cart per profile with a version, optional restaurant and JSON rules. The pair `(owner, dish)` identifies each positive quantity. |
+| [previews, orders](migrations/003_commerce.sql) | Preview UUID, owner, cart version, snapshot, expiry, stage and optional challenge. An order references the matching owner and preview. A unique preview key prevents duplicate orders. |
+| [genie_turns](migrations/004_genie.sql) | `(owner, id)` identifies a submitted turn. Sequence, request, response and state support history. [Migration 005](migrations/005_genie_session.sql) adds the login digest to isolate conversations across sessions. |
+| [genie_spend](migrations/004_genie.sql) | A standalone singleton records millionths of a rupee for metered evaluation runs. Production conversations do not share this evaluation cap. |
 
-1. **Discovery (`search_restaurants`, `get_menu`):** `lib/menu.ts` computes straight-line travel time at 20 km/h + `prep_minutes`. `search_restaurants` omits closed venues and dishes violating profile or active cart rules. Both omit `restaurants.description`.
-2. **Cart edits (`add_to_cart`, `view_cart`):** Single-restaurant invariant, version check (`stale` refusal on concurrent edits), and atomic replacement (`replacement` + `version` + server-rechecked unit prices).
-3. **Preview (`preview_order`):** Re-evaluates all rules against live DB state, invalidates prior open previews, snapshots `{ summary, profile, rules }`, and issues a UUID confirmation valid for 10 minutes.
-4. **Placement (`place_order`):**
-   - Requires `accept: true` and an active `confirmation` UUID matching the current `cart.version` and exact preview snapshot.
-   - Refuses `closed`, `expired`, `stale`, `diet`, `allergen`, `spend`, `time`, or unacknowledged `warnings`.
-   - Orders above **₹2,000** transition `previews.stage` to `'second'`, persist a `challenge` UUID, and insert **zero** orders until a subsequent distinct turn supplies that exact `challenge`.
-   - Consumes the preview atomically (`stage = 'consumed'`), inserts into `orders` (`UNIQUE(preview)` guarantees idempotent retry), clears `cart_lines`, and bumps `carts.version`.
-5. **Tracking and cancellation (`track_order`, `cancel_order`):** Lifecycle advances deterministically from `placed` timestamp (`PLACED` <15s, `ACCEPTED` <60s, `PREPARING` <120s, `OUT_FOR_DELIVERY` <180s, `DELIVERED` ≥180s). Cancellation is allowed only in `PLACED` or `ACCEPTED`.
+The read-only [source dataset](twiggy_genie_v1/) contains 120 restaurants, 3,000 dishes and 40 evaluation intents. [The catalogue script](scripts/catalogue.mjs) validates IDs and counts, applies migrations, upserts catalogue rows and compares stored rows with the source. Seeding preserves existing customer records.
 
-## Where the server enforces guardrails
+## Checkout and consent
 
-1. **Single transactional gate:** Order placement runs inside a PostgreSQL transaction in `lib/commerce.ts` locking the profile (`FOR SHARE`) and cart (`FOR UPDATE`).
-2. **Additive tightening only:** `search_restaurants` `constraints` can add diets/allergens and tighten limits; only a user-controlled profile edit in `/profile` can relax profile diets or allergens.
-3. **Prompt-injection isolation:** `restaurants.description` is never selected in `lib/menu.ts`, so injected text in `R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, and `R118` never enters MCP tool responses or LLM prompts.
-4. **Server-bound consent:** Genie checks `shown === (pending.challenge ?? pending.confirmation)` and `pending.version === cart.version` in `lib/genie.ts`. Any topic switch, casual turn, or external MCP edit invalidates chat consent.
-5. **Model-free verification:** `tests/guardrails.spec.ts`, `tests/commerce.spec.ts`, `tests/mcp.spec.ts`, and the deterministic suite inside `scripts/eval-intents.mjs` cover the browser and tool boundaries. The deterministic checks call MCP without an LLM.
-6. **Bounded agent execution:** Each turn caps MCP calls at 12, enforces request/provider deadlines, deduplicates submitted turn UUIDs, and retries only transient interpretation failures once within the deadline and metered budget.
+[Commerce](lib/commerce.ts) locks the profile for shared reading and the cart for update. It evaluates the live catalogue and owner rules again at checkout. The client cannot supply its own final price.
 
-## Delivery updates
+1. **Build one basket.** Changing restaurants or replacing a prior order requires review. Version checks catch concurrent changes. Replacement prices must still match the quote.
+2. **Check constraints.** A default budget overrun produces a warning. An explicit spending or time limit blocks checkout. Diet and allergen rules cannot be relaxed by a model response. Unsupported labels require attention because the catalogue cannot verify them.
+3. **Preview.** The server replaces previous pending previews and saves the summary, profile and rules with the current cart version. The confirmation UUID expires after ten minutes.
+4. **Approve.** Genie checks that the displayed confirmation or challenge still matches the pending state. A topic change or cart edit invalidates chat approval. The server rejects stale snapshots and requires warning acknowledgement.
+5. **Confirm high totals.** Above ₹2,000 the first approval moves the preview to `second` and returns a challenge. No order exists yet. The client must obtain another approval and submit that challenge.
+6. **Commit once.** The transaction inserts the order, consumes the preview, clears the lines and advances the cart version. Retrying a consumed confirmation returns the existing order.
 
-The authenticated /orders page reads the owner's receipts through lib/commerce.ts. The stored preview supplies the checkout address, ETA and total, even after a profile edit. Discover and Profile show the latest ten. The signed-in layout shares delivery updates between the floating shortcut and order history. Visible windows check /api/account/delivery every four seconds during delivery and every twelve seconds when idle. On focus restoration or a cross-tab change notification, each window reads its own session. The endpoint returns active orders and the last status of previously tracked IDs, scoped to their owner. It uses the same lifecycle as track_order. Chat cards use the existing cart refresh. Cancellation still locks and rechecks the order on the server. Reordering uses quote followed by versioned replace, then the normal preview and placement path.
+For example, if a customer previews a basket in chat and adds a dish through an external client, the old approval cannot purchase the extra dish. The customer must review a fresh total.
+
+Restaurant descriptions are untrusted. [Menu queries](lib/menu.ts) omit them from tool results so embedded instructions cannot reach the planner through that field. The [guardrail suite](tests/guardrails.spec.ts) exercises server rules without an LLM. [Commerce](tests/commerce.spec.ts) and [MCP tests](tests/mcp.spec.ts) cover the user and client paths.
+
+## State across pages and requests
+
+The signed-in layout shares a cart drawer and delivery status across pages. Chat restores up to 30 turns for the current login. Context expires after 30 minutes of inactivity. The cart remains tied to the profile.
+
+Delivery status follows elapsed time since placement. The receipt keeps the original address, price and ETA even after profile edits.
+
+| Elapsed time | Status | Cancellation |
+| --- | --- | --- |
+| 0–14 seconds | PLACED | Allowed |
+| 15–59 seconds | ACCEPTED | Allowed |
+| 60–119 seconds | PREPARING | Closed |
+| 120–179 seconds | OUT_FOR_DELIVERY | Closed |
+| 180 seconds onward | DELIVERED | Closed |
+
+Cancellation sets a persistent flag that takes precedence over elapsed time. Visible windows poll `/api/account/delivery` every four seconds during delivery and every twelve seconds while idle. Focus and cross-tab notifications trigger a refresh under the current session.
+
+## Trade-offs
+
+| Decision | Benefit | Cost or limit |
+| --- | --- | --- |
+| One Next.js deployment with in-memory MCP for Genie | The web agent and remote clients share schemas and rules without an extra network hop for chat. | In-memory tests cannot validate hosted HTTP authentication or proxy behavior. Remote checks remain necessary. |
+| PostgreSQL row locks and versioned snapshots | Concurrent checkout and retries have predictable outcomes. Receipts retain historical terms. | Edits to the same basket serialize. A stale client must request a fresh preview. |
+| Models propose actions, server validates them | Consent and pricing remain testable during model outages. | An allowed dish can still be the wrong recommendation. The [live evaluation](eval-results/live-report.md) records interruptions and a wrong-dish case. |
+| Bearer authentication | Compatible clients can connect with one revocable credential. | A leaked token grants ordering access. OAuth-only clients cannot link an account. |
+| Timestamp-based delivery and polling | No background worker or permanent connection is needed. | Status updates can lag a poll interval. This simulation has no courier location feed. |
+| Fixed catalogue and structured labels | Reproducible evaluations with stable dish IDs. | Missing labels and unavailable combinations limit recommendations. No kitchen or cross-contact verification is possible. |

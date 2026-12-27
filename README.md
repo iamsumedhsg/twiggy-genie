@@ -1,57 +1,127 @@
 # Twiggy Genie
 
-Create an account at `/signup`, save a profile and open `/genie` for chat or `/discover` for manual checkout. This revision is local. The hosted deployment is paused.
+[Open Genie](https://twiggy-genie-v2.vercel.app/genie) · [Sign up](https://twiggy-genie-v2.vercel.app/signup) · [Discover](https://twiggy-genie-v2.vercel.app/discover) · [MCP guide](https://twiggy-genie-v2.vercel.app/docs/mcp) · [Architecture](ARCHITECTURE.md)
 
-## Order without chat
+Twiggy Genie lets you order food through chat, a menu or an MCP client. All three use the same cart and checkout rules. The catalogue covers 120 restaurants and 3,000 dishes across six cities. **Orders and delivery are simulated. No payment is collected.**
 
-Open /discover after saving your delivery details. Add a dish and adjust its quantity. Switching restaurants asks whether to replace the current basket. Use Change address to edit the delivery details and return to your cart. Preview the items, amount, ETA, address and warnings. A preview expires after ten minutes. Acknowledge any warnings before placing the order. Above INR 2,000, confirm a second time. Orders are simulated and no payment is collected.
+## Test logins
 
-While a delivery is active, tap the floating status icon on any signed-in page to open the newest active receipt. A count appears for multiple active orders. Visit /orders to choose another receipt. The five stages advance automatically over three demo minutes. The ETA stays as quoted at checkout. Before preparation starts, choose Cancel order and confirm, or choose Keep order. Use Track in history to select a different receipt. Order again checks current availability, prices and your restrictions before asking to fill or replace your cart. Review and confirm separately to place another order.
+The seed loads the catalogue only. Each reviewer creates a private login so carts, allergies and orders stay separate.
 
-## Genie chat
+1. [Create an account](https://twiggy-genie-v2.vercel.app/signup) with a unique email such as `reviewer+<unique-id>@example.org` and a private password of 8–256 characters. Replace `<unique-id>` before signing up.
+2. Save a Bengaluru profile with a vegetarian diet, peanut allergy and ₹500 default budget. Use fictional delivery details.
+3. In [Genie](https://twiggy-genie-v2.vercel.app/genie), try “Find something spicy under ₹300 within 30 minutes.” Or open [Discover](https://twiggy-genie-v2.vercel.app/discover) and search for `D2114`. Review the price and warnings before confirming.
+4. Check [Orders](https://twiggy-genie-v2.vercel.app/orders). To test persistence, sign out and [log back in](https://twiggy-genie-v2.vercel.app/login) with the same credentials. For a second customer, use another browser profile and email.
 
-Configure the model URLs, IDs and private keys shown in `.env.example` in `.env.local`. Groq handles recognized social messages without tools. The server routes mixed messages, follow-ups and unknown phrases to the commerce handler. Muse Ember via AICredits proposes an action and extracts restrictions. Server code validates both, runs the same eight MCP tools as an authenticated external client and formats results. Direct consent replies and certain cart reads are handled deterministically.
+## Feature status
 
-Both paths share the current cart and four recent exchanges from the signed-in session. The UI restores up to 30 turns. Conversation context expires after 30 minutes of inactivity. The cart persists. A new topic invalidates chat consent. Try “Hi Genie”, “Order something spicy under 300”, then “Add it”. Changes made from another client appear within the next visible-page poll.
-
-## Connect an MCP client
-
-Use Streamable HTTP at `http://127.0.0.1:3000/mcp` locally. The previous hosted URL `https://twiggy-genie-iota-tawny.vercel.app/mcp` is paused. For your own cart, open Profile, reveal and copy your personal token. Revoke it on the same page. A bearer grants ordering access. Keep it private and use a trusted client.
-
-For a fresh, isolated simulated customer, run this PowerShell command. Each invocation creates a different account.
-
-```powershell
-$base = 'http://127.0.0.1:3000'
-$token = (Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType 'application/json' -Body '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}').token
-```
-
-Start `npx @modelcontextprotocol/inspector@2.13.0`. Connect through Inspector's proxy with the server URL and an Authorization header containing `Bearer ` followed by the token. Use the Tools list to discover input and result schemas. The endpoint supports 2025-11-25 initialization and 2026-07-28 discovery.
-
-1. Run `search_restaurants` with `{"text":"D2114"}` and inspect R085 with `get_menu`. Search filters apply to discovery. Pass binding user limits in `constraints`, for example `{"spend":299,"minutes":30}` for under ₹300 within half an hour. Diets and allergens only tighten. Limits persist across clients and orders. Only pass null to clear a numeric limit on explicit request.
-2. Call `add_to_cart` with `{"id":"D2114"}`. Use `operation: "set"` for an absolute quantity and zero to remove. Check `view_cart` and refresh Genie for the same personal account.
-3. Call `preview_order` with an empty object. Show the full summary. Only after approval call `place_order` with `{"confirmation":"<preview UUID>","accept":true,"warnings":false}`. Set warnings true only after acknowledgement. Above ₹2,000 ask again before resending with the returned challenge. Consent expires after ten minutes. A retry with a consumed ID returns the existing order.
-4. Pass `{"order":"<order UUID>"}` to `track_order` or `cancel_order`. Cancellation closes at 60 seconds. Tool failures include a reason and a message.
+| Area | Available | Limits and verification |
+| --- | --- | --- |
+| Accounts | Sign up, sign in, edit preferences, reveal and revoke a personal token | Public signup and login pages checked. Hosted account walkthrough pending. |
+| Storefront | Search, single-restaurant cart, previews, checkout, cancellation and repeat orders | Tested locally. Delivery advances over three minutes. Cancellation closes after 60 seconds. |
+| Genie | Streaming replies, tool activity, follow-ups, comparisons and group baskets | Model calls can be interrupted. See the measured results below. Manual checkout works without model keys. |
+| Safety | Diet and allergen checks, explicit spending and time limits, warning acknowledgement, second approval above ₹2,000 | Both recorded runs passed 14 separate guardrail checks. Coverage depends on catalogue labels. |
+| MCP | Eight tools, Streamable HTTP, bearer authentication, [tool reference](https://twiggy-genie-v2.vercel.app/docs/mcp) and [llms.txt](https://twiggy-genie-v2.vercel.app/llms.txt) | Local protocol checks passed for 2025-11-25 and 2026-07-28. Hosted authenticated checks remain. OAuth account linking is unavailable. |
 
 ## Local setup
 
-Use Node 24 and npm 11. Run `npm ci`. Configure server-only DATABASE_URL for an isolated PostgreSQL database and TOKEN_KEY as 32 random bytes in hex in .env.local. Run `npm run db:migrate`, `npm run db:seed`, `npm run db:check`, `npm run typecheck`, `npm run build`, then `npm start`. Start at /signup. Local browser tests use fixture providers on port 3176 and require no model keys.
+Use Node.js 24, npm 11 and an empty development PostgreSQL database. Run commands from the repository root. Keep development separate from the live Neon database.
 
-For automated local checks, unset TWIGGY_LIVE_SMOKE, set BROWSER_CHANNEL to msedge on Windows and run `node scripts/test-database.mjs --accounts` after building. The harness supplies temporary credentials, uses disposable PostgreSQL on port 55432, and starts Next on 3174. Never target a shared database with destructive tests.
+```powershell
+npm ci
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
 
-## Evaluate locally
+The copy step preserves an existing `.env.local`. On macOS or Linux use `cp -n .env.example .env.local`. Check the database target before seeding. If `TOKEN_KEY` is empty, paste the generated value there. Keep it stable so existing personal tokens remain readable.
 
-After installing dependencies and building, run `npm run eval:intents`. Leave ports 3184, 3186 and 55442 free. The command starts a temporary PostgreSQL database, a production build on loopback and a fixture provider. It creates a fresh identity for each unchanged request and writes a [Markdown report](eval-results/intents-report.md) and a local JSON file with turns and database snapshots. Both files are replaced on rerun.
+### Environment variables
 
-On 2026-12-27, local-fixture-provider recorded 34 of 40 strict passes, six unavailable requests and zero observed constraint violations. The 14 separate guardrail tests passed. The run averaged 4.33 tool calls and 112 ms per intent. Fixtures incur no model fees. These figures measure local integration only. See the separate live run below.
+[.env.example](.env.example) contains the provider defaults. Keep credentials server-side and out of Git.
 
-Requests 5, 6, 15, 20 and 29 received alternatives without selecting them. For request 34, the cheapest vegetarian dish at an open Hyderabad restaurant without a declared tree nut allergen was D0827 at INR 184. No dish met the under-150 limit. Genie asked about changing constraints and left the cart empty. None of those six cases created an order. The separate high-value test exercises the second confirmation that request 5 cannot reach with the supplied menu.
+| Variable | What to supply |
+| --- | --- |
+| `DATABASE_URL` | Development PostgreSQL connection string for the app, migrations and seed. Use the pooled Neon URL on Vercel. |
+| `TOKEN_KEY` | 32 random bytes encoded as 64 hexadecimal characters. |
+| `TEST_DATABASE_URL` | Optional, separate database for explicit `--test-db` catalogue commands. The automated harness creates its own database. |
+| `GROQ_API_KEY`, `GROQ_BASE_URL`, `GROQ_MODEL` | Groq credentials and defaults for conversation and routing. |
+| `AICREDITS_API_KEY`, `AICREDITS_BASE_URL`, `AICREDITS_MODEL`, `AICREDITS_EXTRACT_MODEL`, `AICREDITS_REASONING_EFFORT` | AICredits credentials and defaults for live interpretation. Both providers are required for the full chat experience. |
+| `GENIE_TRACE` | Leave at `0`. Enable verbose diagnostics only during local debugging. |
 
-See [architecture and consent](ARCHITECTURE.md) and the [guided release checklist](implementation-plans/06-delivery.md#local-delivery-and-guided-deployment). Use a trusted MCP client. Anyone with a valid bearer can act as that customer.
+Once the development database is configured, run these commands in order. Stop if any check fails.
 
-## Live evaluation and known limits
+```sh
+npm run dataset:check
+npm run db:migrate
+npm run db:seed
+npm run db:check
+npm run typecheck
+npm run build
+npm start
+```
 
-On 2026-12-27, Groq openai/gpt-oss-20b and AICredits meta/muse-ember-1.1 produced **17 strict passes out of 40 (42.5%)**. Two unavailable requests received safe alternatives. Of the 21 failures, 19 returned interruptions. Case 15 asked about spice instead of reporting an unavailable dish. In case 36 the driver selected and confirmed crab masala for a chicken biryani request. The stored order review corrected that score. The driver now checks the first suggestion before selecting it. That change has passed fixtures and awaits live verification.
+Open [local signup](http://localhost:3000/signup). For development with hot reload, use `npm run dev` instead of `npm start`.
 
-The [live report](eval-results/live-report.md) includes all 40 cases, including interruptions. Mean latency was 3.426 seconds, with 3.40 tool calls per request. The AICredits ledger estimated INR 3.0420 including holds, or INR 0.0760 per request. Groq cost is unavailable. All 14 separate guardrail checks passed. Zero measured constraint violations does not establish that a suggested dish matched the request.
+### Vercel
 
-After building, configure the server-side Groq and AICredits settings from .env.example. Run `node scripts/eval-intents.mjs --live --confirm-live` only for a paid run. The runner reads AICredits rates from /v1/models, defaults AICREDITS_CAP_INR to 100 for the disposable ledger and waits 3.5 seconds between cases. This cap excludes Groq. The command writes live-report.md and local live-report.json under eval-results and exits nonzero for failures. The generic interruption message does not identify whether planning, restriction extraction or cancellation caused it. Hosted verification is pending.
+Deploy the Next.js app from the **repository root** with Node 24, `npm ci` and `npm run build`. [vercel.json](vercel.json) selects Singapore. Configure production values in Vercel and initialize a new database before first use. The current project is `twiggy-genie-v2`. Check the linked project and run `npx vercel deploy --dry` to inspect files. Run `npx vercel deploy --prod` only when ready to publish.
+
+## Connect an MCP client
+
+Use Streamable HTTP at `https://twiggy-genie-v2.vercel.app/mcp`. Opening the URL in a browser sends GET and returns 405. Clients send POST with `Authorization: Bearer <token>`.
+
+**Your own cart.** Open [Profile](https://twiggy-genie-v2.vercel.app/profile), reveal the personal token under Developer options and copy it into a trusted client. Revoke it there after testing. Anyone with the token can view delivery details and place simulated orders.
+
+**Isolated test customer.** Each invocation creates a fresh profile and bearer token without a browser login. For local testing use `http://127.0.0.1:3000` as the base for both requests.
+
+```powershell
+$base = 'https://twiggy-genie-v2.vercel.app'
+$token = (Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType 'application/json' -Body '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}').token
+$token | Set-Clipboard
+npx @modelcontextprotocol/inspector@2.13.0
+```
+
+In Inspector, choose Streamable HTTP through the proxy. Enter the server URL and set the Authorization header to `Bearer ` followed by the copied token. Clear the clipboard afterward. Select **List Tools** and check for eight entries.
+
+1. Search with `search_restaurants` using `{"text":"D2114"}` and inspect `R085` with `get_menu`. Use `constraints` for binding limits, such as `{"spend":299,"minutes":30}`. Clear a numeric limit with `null` only when requested.
+2. Call `add_to_cart` with `{"id":"D2114","quantity":1}`, then inspect `view_cart`. Use `operation: "set"` to set an absolute quantity, including zero to remove.
+3. Call `preview_order` with `{}`. Show the full summary and wait for approval. Only then call `place_order` with `{"confirmation":"<preview UUID>","accept":true,"warnings":false}`. Set `warnings` to true only after acknowledgement. Above ₹2,000 ask again before sending the returned challenge. Previews expire in ten minutes.
+4. Use `{"order":"<order UUID>"}` with `track_order`. Call `cancel_order` only if requested and before preparation begins.
+
+## Tests and evaluation
+
+After building, use a disposable local database and fixture models for routine checks. On Windows with Edge installed, run the following in PowerShell.
+
+```powershell
+$env:TWIGGY_LIVE_SMOKE = '0'
+$env:BROWSER_CHANNEL = 'msedge'
+node scripts/test-database.mjs --accounts
+npm run eval:intents
+```
+
+The browser suite uses ports 3174, 3176 and 55432. The evaluation uses 3184, 3186 and 55442. Each evaluation creates fresh identities for all 40 unchanged intents, using ₹500 when the profile omits a budget. It replaces the corresponding Markdown and local JSON reports. The separate production smoke and Inspector scripts target the live v2 deployment and create test accounts and simulated orders there.
+
+### Recorded results · 27 December 2026
+
+Both runs used a local production build and disposable PostgreSQL. These are historical integration results. They do not measure Vercel latency.
+
+| Run | Strict passes | Stored constraint violations | Mean calls | Mean latency | Provider cost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Fixtures](eval-results/intents-report.md) | 34/40 (85%) | 0 | 4.33 | 112 ms | No paid calls |
+| [Live models](eval-results/live-report.md) | 17/40 (42.5%) | 0 | 3.40 | 3,426 ms | ₹3.0420 estimated, excluding Groq |
+
+The fixture run left six unavailable requests unfilled. Cases 5, 6, 15, 20 and 29 received alternatives. In case 34 the cheapest qualifying dish cost ₹184 against a limit below ₹150. None of the six created an order.
+
+The live run had two safe no-matches, 19 interruptions, one missed availability disclosure (15) and one incorrect order (36). The evaluation driver selected crab masala for a chicken biryani request. A later selection check passed fixtures and awaits another live run. Zero measured constraint violations therefore does not imply correct dish selection.
+
+## AI usage log
+
+| Date | Tool or model | Use and review |
+| --- | --- | --- |
+| 2026-12-27 | Groq · `openai/gpt-oss-20b` | Routes messages and streams social replies. Social replies have no ordering tools. Groq cost was unavailable. |
+| 2026-12-27 | AICredits · `meta/muse-ember-1.1` | Extracts restrictions, plans actions and ranks candidates. The server validates proposals before calling MCP. The latest run averaged ₹0.0760 per intent including holds. |
+| 2026-12-27 | OpenAI Codex | Assisted with deployment configuration, documentation, the favicon and local checks. The evaluation figures above come from the linked reports. |
+
+For a **paid** rerun, configure both providers and run `node scripts/eval-intents.mjs --live --confirm-live` after building. The runner reads AICredits rates from `/v1/models`, waits 3.5 seconds between cases and defaults to a ₹100 AICredits evaluation cap. This excludes Groq and does not cap hosted traffic. Failed cases produce a nonzero exit code.
+
+See [architecture and trade-offs](ARCHITECTURE.md) and the [release checklist](implementation-plans/06-delivery.md#live-deployment).

@@ -18,6 +18,7 @@ test("existing chat window follows checkout and cancellation in another window",
   const click = (name: string) => checkout.getByRole("button", {name, exact:true}).click();
   await click("Search menu");
   await click("Add D2114");
+  await checkout.locator(".cart-float").click();
   await click("Preview order");
   await click("Place order");
   const badge = checkout.locator(".delivery-float");
@@ -26,7 +27,9 @@ test("existing chat window follows checkout and cancellation in another window",
   const first = (await badge.getAttribute("href"))!;
   await expect(floating).toHaveAttribute("href", first);
   await checkout.bringToFront();
+  await click("Close cart");
   await click("Add D2114");
+  await checkout.locator(".cart-float").click();
   await click("Preview order");
   await click("Place order");
   await expect(badge.locator("b")).toHaveText("2");

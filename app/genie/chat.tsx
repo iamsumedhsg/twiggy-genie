@@ -1,4 +1,5 @@
 ﻿"use client";
+import { useCart } from "../cart";
 import { deliveryChanged } from "../orders/floating";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { ArrowUpRight, Send, Soup } from "lucide-react";
@@ -19,8 +20,8 @@ type Turn = {
   shown?: string;
 };
 
-export default function Chat({ initial }: { initial: View }) {
-  const [cart, setCart] = useState(initial);
+export default function Chat() {
+  const {view: cart, setView: setCart} = useCart();
   const [offline, setOffline] = useState(false);
   const sequence = useRef(0);
   const refresh = useCallback(async () => {
@@ -39,7 +40,7 @@ export default function Chat({ initial }: { initial: View }) {
     } catch {
       if (n === sequence.current) setOffline(true);
     }
-  }, []);
+  }, [setCart]);
   useEffect(() => {
     const poll = () => { if (!document.hidden) void refresh(); };
     const timer = setInterval(poll, 5000);
