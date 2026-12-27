@@ -1,5 +1,15 @@
 # Genie dialogue management
 
+## Bounded recall, 2026-12-27
+
+Typecheck, build, both seed verifications and all 43 tests passed, including both MCP versions and prior journeys at 390 and 1440 px. No hosted or live model run.
+
+Continued Phase 05 on `genie/routed-chat` from `4de7f00`. At `dcd1f85`, each model sees at most four consecutive recent exchanges, the first food or shopping request and three relevant older exchanges. The server considers the latest 60 completed turns plus the opening request for this login. It uses word overlap, menu names and English or Hinglish references. Diet clarification still examines only consecutive recent turns.
+
+With installed dependencies and Edge, run `npm.cmd run typecheck`, `npm.cmd run build`, then `$env:BROWSER_CHANNEL='msedge'; $env:TWIGGY_LIVE_SMOKE='0'; node scripts/test-database.mjs --accounts` outside the sandbox for PostgreSQL user lookup. The runner sets DATABASE_URL and TOKEN_KEY, migrates disposable PostgreSQL, seeds and verifies twice and serves the local production build on port 3174 with fixture models. Baseline passed 40 tests.
+
+At /genie with a Jain profile, greet Genie, send “Suggest Lemon Rice”, say “thanks!” five times, reload and ask “Show my original suggestion again”. The fixture used the marked opening request to repeat the search. Lemon Rice appeared first and the cart stayed empty. A second login to the same account had no history. Separately, add D2114, preview, expire the preview in disposable PostgreSQL and reply “yes”. The server refused it. After five casual turns the opening was still available and “yes” required a fresh preview. After 31 minutes of simulated inactivity the history cleared. The cart remained ₹272 with no orders.
+
 ## Relative quantities and alternatives, 2026-12-27
 
 Continued Phase 05 on `genie/routed-chat` from `a791734`. With installed dependencies and Edge, run `npm.cmd run typecheck`, `npm.cmd run build`, then `$env:BROWSER_CHANNEL='msedge'; $env:TWIGGY_LIVE_SMOKE='0'; node scripts/test-database.mjs --accounts` outside the Windows sandbox for PostgreSQL user lookup. The runner sets DATABASE_URL and TOKEN_KEY, migrates, seeds and verifies twice, then runs the local build on port 3174 with fixture providers. Baseline 36 tests and final 40 tests at `e79b9ec` passed, including both MCP versions and prior 390/1440 px journeys. No hosted or live model run.
