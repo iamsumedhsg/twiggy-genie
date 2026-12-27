@@ -1,17 +1,18 @@
 Twiggy Genie progress report
 
 Current status
-Phase 05 bounded recall passed locally on genie/routed-chat at dcd1f85. Main and phase/05-genie remain unchanged. Production remains paused.
+Phase 05 transient model recovery passed locally on genie/routed-chat at 01e463c. Main and phase/05-genie remain unchanged. Production remains paused.
 
 Frontend progress
+Genie can recover from a brief model interruption during an add request without duplicating the item.
 Genie can revisit the opening food request after five intervening turns and a reload within the same login.
 Genie adjusts unambiguous cart quantities after reload and asks about stale or ambiguous targets. Suggestion cards show up to five eligible dishes and retain cheaper or milder filters across follow-ups. Checkout still requires explicit confirmation.
 
 Verification and blockers
-Typecheck, build and 43 local tests passed with fixture models and disposable PostgreSQL. The earlier live model walkthrough covered 359438c. Hosted workflows remain unverified.
+Typecheck, build and 48 local tests passed with fixture models and disposable PostgreSQL. The earlier live model walkthrough covered 359438c. Hosted workflows remain unverified.
 
 Next session
-Continue genieWorkflow.md step 4. Test transient model failures, spend caps and malformed replies. Retry interpretation only and never replay cart writes.
+Continue genieWorkflow.md step 5. Explain and compare displayed dishes using verified results and vary casual replies without changing the cart.
 Keep Production paused. Before release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify hosted journeys with authorization.
 
 Session history (append dated entries; preserve earlier entries)
@@ -157,3 +158,7 @@ Typecheck, build, 36 baseline and 40 final local tests passed. Browser checks co
 2026-12-27 | Bounded recall
 At dcd1f85 the model context includes up to eight exchanges from the current login. The opening food request and relevant older turns supplement four recent exchanges.
 Typecheck, build, repeated seed verification, 40 baseline and 43 final tests passed. Edge covered five intervening turns, reload, a second login, expired checkout and idle reset. No local blocker. Live model behaviour remains unverified. Next handle transient model failures. Production remains paused.
+
+2026-12-27 | Transient model recovery
+At 01e463c only the failed interpretation request retries once. Metered retries require a new reservation. No cart operation is replayed.
+Typecheck, build, both seed checks, 43 baseline and 48 final tests passed. Edge covered short and long throttles, 503, 504, malformed output and an exhausted allowance. No local blocker. Next verify dish explanations, comparisons and casual wording. Production remains paused.

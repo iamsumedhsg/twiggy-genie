@@ -1,5 +1,7 @@
 # Twiggy Genie implementation tracker
 
+Phase 05 [transient model failures](05-dialogue.md) passed 48 local tests at `01e463c` on `genie/routed-chat` on 2026-12-27. Dish explanations, comparisons and varied casual replies are next. Production remains paused.
+
 Phase 05 [bounded recall](05-dialogue.md) passed 43 local tests at `dcd1f85` on `genie/routed-chat` on 2026-12-27. Transient model failure recovery is next. Production remains paused.
 
 Phase 05 [relative quantities and alternatives](05-dialogue.md) passed 40 local tests at `e79b9ec` on `genie/routed-chat` on 2026-12-27. Bounded recall is next. Production remains paused.

@@ -1,5 +1,13 @@
 # Genie dialogue management
 
+## Transient model failures, 2026-12-27
+
+Continued Phase 05 on `genie/routed-chat` from `c9a8bf2`. At `01e463c`, only classification, restriction extraction and action planning retry once on a network fetch failure, HTTP 408, 500, 502, 503, 504 or a 429 with a short Retry-After. Wait hints above 2.5 seconds stop recovery. Each retry shares the first attempt's deadline and reserves its own cost when metering is enabled. Malformed responses, ranking, conversation and MCP calls stay outside the retry loop.
+
+With installed dependencies and Edge, run `npm.cmd run typecheck`, `npm.cmd run build`, then `$env:BROWSER_CHANNEL='msedge'; $env:TWIGGY_LIVE_SMOKE='0'; node scripts/test-database.mjs --accounts` outside the Windows sandbox for PostgreSQL user lookup. The runner sets DATABASE_URL and TOKEN_KEY, migrates disposable PostgreSQL, seeds and verifies twice and serves the build on port 3174 with fixture models. The baseline passed 43 tests. Fixed a possible undefined response caught by typecheck. Typecheck, build and all 48 final tests passed, including prior 390/1440 px journeys and both MCP protocols. No hosted or live model run.
+
+In tests/genie.spec.ts, sign up with a vegetarian profile and ₹500 budget. At /genie send “Hi, add D2114” with a first-call router 429 (one second), planner 503 or extractor 504 on separate accounts. Each time only the failed request repeated. The cart version increased once, D2114 had quantity one, total ₹272 and no order. A 60-second throttle and malformed extractor stream left the cart version unchanged. Exhausting the ₹10 fixture allowance before a planner retry blocked that request, showed the allowance message and left the cart empty.
+
 ## Bounded recall, 2026-12-27
 
 Typecheck, build, both seed verifications and all 43 tests passed, including both MCP versions and prior journeys at 390 and 1440 px. No hosted or live model run.
