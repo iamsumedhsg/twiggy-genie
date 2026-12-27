@@ -1,15 +1,16 @@
 Twiggy Genie progress report
 
 Current status
-Phase 05 conversational ordering passed on genie/routed-chat at 359438c. Main and phase/05-genie remain at 0f457c0. Production remains paused.
+Phase 05 cart questions and preview commands passed locally on genie/routed-chat at 9093386. Main and phase/05-genie remain at 0f457c0. Production remains paused.
 
 Frontend progress
 Cravings and mood hints show eligible dishes immediately. Alternatives exclude previously shown families. Saved IDs drive selection and quantity. Checkout previews wait for explicit confirmation. Casual replies use vetted phrases.
 
 Verification and blockers
-Typecheck, build, 35 local tests and the six-turn live Groq and Muse browser walkthrough passed against disposable PostgreSQL. See implementation-plans/05-dialogue.md for tool, cart and timing evidence. Hosted workflows remain unverified.
+Typecheck, build and 36 local tests passed with fixture models and disposable PostgreSQL. The earlier live model walkthrough covered 359438c. Hosted workflows remain unverified.
 
 Next session
+Verify relative quantities and ambiguity after external cart edits.
 Keep Production paused. Before release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify hosted journeys with authorization.
 
 Session history (append dated entries; preserve earlier entries)
@@ -142,3 +143,8 @@ Blockers and next steps: No local blocker. Owner chose fixtures only. Verify rea
 Changes: Shared recent context across providers, shortened instructions, switched Muse to auto tool choice, guarded casual output and added optional GENIE_TRACE. Simple mood searches use MCP candidates and Muse ranking. Literal references use versioned IDs.
 Checks: Code 359438c passed typecheck, build, 35 local tests and live Edge checks. The full journey placed one test order for two D0605 after warning and confirmation. Separate tests covered heat, hunger, uncertainty, greetings, cravings and provider failures. Server latencies are recorded in the dialogue plan.
 Blockers and next steps: No local blocker. Early live auto-call failures and language mismatches prompted fixes and reruns. Casual wording is deliberately limited. Production remains paused. Verify hosted journeys before release.
+
+2026-12-27 | Model-free cart and preview commands
+Changes: Complete English and Hinglish cart reads and checkout commands bypass model calls at 9093386. Mixed commands retain contextual checks.
+Checks: Excluded ref from TypeScript after baseline errors and ran disposable PostgreSQL outside the sandbox after a Windows user lookup failure. Typecheck, build, 35 baseline and 36 updated tests passed. The outage test verified preview dismissal and zero provider calls for standalone commands.
+Blockers and next steps: No local blocker. Test relative quantity follow-ups next. Production remains paused.

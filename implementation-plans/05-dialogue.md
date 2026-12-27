@@ -1,5 +1,13 @@
 # Genie dialogue management
 
+## Model-free cart and preview commands, 2026-12-27
+
+Continued Phase 05 on genie/routed-chat from 568de30. The reference app initially broke typecheck. Excluding ref from tsconfig.json restored the local baseline. Embedded PostgreSQL failed on Windows user lookup in the sandbox and ran successfully outside it with approval.
+
+Using existing dependencies, run `npm.cmd run typecheck`, `npm.cmd run build`, then `$env:BROWSER_CHANNEL='msedge'; node scripts/test-database.mjs --accounts`. The runner supplies disposable DATABASE_URL and TOKEN_KEY, migrates, seeds and verifies twice, then starts the local build with fixture providers. All 35 baseline and 36 updated tests passed at their respective revisions, including both MCP versions, commerce guardrails and 390/1440 px journeys. Updated code is 9093386.
+
+In /genie add D2114, then have both providers return 429. “Cart dikhao” and “What's my total?” showed ₹272. “Proceed to checkout” produced a preview. “Show my basket” invalidated it and “yes” requested a fresh preview. “order kar do” produced a new preview and “no” dismissed it. These commands made zero provider calls. “Checkout under 200” reached the unavailable provider and left one D2114, no pending preview and no orders, as expected. No hosted or live provider run.
+
 ## Live conversational ordering, 2026-12-27
 
 Phase 05 continued on `genie/routed-chat` from `b373206`. Tested code `359438c` using the existing installation, with the owner's package edits left alone. Earlier Phase 04 hosted acceptance is recorded at `2ee22a4`. Production remains paused.
