@@ -1,9 +1,10 @@
 Twiggy Genie progress report
 
 Current status
-Phase 06 manual checkout and delivery verified locally at d79eed5 on phase/06-delivery. Production paused. Guided deployment follows local delivery.
+Phase 06 checkout, delivery and floating status verified locally at 86226fb on phase/06-delivery. Production paused. Guided deployment follows local delivery.
 
 Frontend progress
+A floating shortcut follows the newest active delivery on all signed-in pages and across tabs.
 Orders now shows live delivery stages, receipts, cancellation and repeat-order review.
 Genie answers the reviewed social and comparison requests, preserves subgroup diets and separates cart edits from checkout refusal.
 Genie shows one group basket with quantities, dietary portions, restaurant and total. Approval after reload updates the cart only.
@@ -199,3 +200,8 @@ On phase/06-delivery at d79eed5, used ref/Twiggy-Genie-main as the functional re
 Node 24, local production build, BROWSER_CHANNEL=msedge, TWIGGY_LIVE_SMOKE=0, TEMP and TMP on D:. Ran npm.cmd run typecheck, npm.cmd run build and node scripts/test-database.mjs --accounts on disposable PostgreSQL. Both seeds verified. The first 63/65 run had two ambiguous CANCELLED selectors. Targeted the history label and removed the reload. All 65 then passed. After fixing the Discover cart refresh, typecheck and build passed again and all seven tests from commerce.spec.ts and mcp.spec.ts passed using the same runner filtered to those files. An orphaned disposable PostgreSQL child delayed shutdown. Closed that child, verified both test ports free and runner exit 0.
 At 390 and 1440 px sign up, save a Bengaluru vegetarian profile, search D2114, review and decline, recover after a stale cart, place and cancel. Confirm eight D2118 twice. Open Orders, check progression through delivery by advancing the disposable placement timestamp, and verify late cancellation is unavailable. Reorder, edit address, check original receipt, switch to D0001, adjust quantity and expire the preview. Repeat from Discover and verify cart refresh with no additional order. Reviewed screenshots in test-results. No dataset changes, paid calls or deployment.
 Genie provider reliability deferred by owner. Keep Phase 06 open for remaining release checks, followed by guided deployment.
+
+2026-12-27 | Floating delivery status
+On phase/06-delivery at 86226fb added the signed-in floating delivery shortcut, shared owner-scoped polling, cross-window refresh, active count and receipt links. It follows the newest active order and disappears after the last cancellation or delivery.
+npm.cmd run typecheck, npm.cmd run build and node scripts/test-database.mjs --accounts passed with BROWSER_CHANNEL=msedge, TWIGGY_LIVE_SMOKE=0 and local TEMP/TMP. Both seeds verified and 65 tests passed on disposable PostgreSQL. At 390 and 1440 px checked Discover, Profile, Chat and Orders, the active receipt link, every delivery stage and final removal. Reviewed float-chat screenshots. Separately ran tests/delivery-window.spec.ts in Edge against the same loopback server on port 3174. An already open chat followed two orders in a second tab, then fell back to the first and cleared on cancellation. TypeScript and Git whitespace checks passed.
+No new blocker. Production remains paused. Keep Genie work deferred and finish the Phase 06 review before guided deployment.
