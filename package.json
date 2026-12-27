@@ -11,7 +11,8 @@
     "db:migrate": "node scripts/catalogue.mjs migrate",
     "db:seed": "node scripts/catalogue.mjs seed",
     "dataset:check": "node scripts/catalogue.mjs check",
-    "db:check": "node scripts/catalogue.mjs verify"
+    "db:check": "node scripts/catalogue.mjs verify",
+    "eval:intents": "node scripts/eval-intents.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.112",
