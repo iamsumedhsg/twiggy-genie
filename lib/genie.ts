@@ -8,6 +8,7 @@ import { orderingServer } from "./mcp";
 import { interpret, recommend } from "./intent";
 import { family, invitation, nextRecommendation, shortlist } from "./agents/recommendations";
 import { checkoutLanguage, namedQuantity, simpleSearch } from "./agents/dialogue";
+import { optionRequest, relativeQuantity, requestedCount } from "./agents/followups";
 import { Refusal, type View } from "./commerce";
 import type { Dish } from "./menu";
 
@@ -135,7 +136,8 @@ export async function respond(
     if (state.draft?.stage === "preview") state.draft = { ...state.draft, stage: "cart" };
     if (previous.price && cap(previous.price) === cart.rules.spend) state.price = previous.price;
     const pending = previous.pending;
-    const searchOnly = discoveryOnly || !!state.hint || (!pending && previous.offeredSearch && yes.test(message));
+    const optionsRequest = optionRequest(message);
+    const searchOnly = !!optionsRequest || discoveryOnly || !!state.hint || (!pending && previous.offeredSearch && yes.test(message));
     if (yes.test(message) && !searchOnly) {
       if (
         !pending ||
@@ -205,12 +207,26 @@ export async function respond(
     const formal = state.tone === "formal";
     const choose = hindi ? "कौन सा विकल्प चाहिए?" : hi ? "Kaunsi dish chahiye?" : "Which dish do you mean?";
     // Only a literal, unambiguous reference can bypass the planner.
-    const reference = /^(?:add )?(woh wala|wo wala|वो वाला|pehla|dusra|doosra|teesra|first|second|third)(?: wala)?(?: add kar do)?[.!]*$/i.exec(message);
+    const delta = relativeQuantity(message);
+    const comparison = optionsRequest?.comparison;
+    const ids = state.selected?.length ? state.selected : cart.items.map(item => item.id);
+    if ((delta || comparison) && previous.version !== undefined && previous.version !== beforeVersion)
+      return "Your cart changed. Which dish do you mean?";
+    if (comparison && ids.length !== 1) return choose;
+    if (delta && !state.question) {
+      if (ids.length !== 1 || draft?.stage === "choose" || draft?.stage === "address") return choose;
+      const line = cart.items.find(item => item.id === ids[0]);
+      if (!line) return choose;
+      const next = line.quantity + delta;
+      if (next < 0 || next > 1000) return "The cart has " + line.quantity + " of " + line.name + ". What quantity would you like?";
+      return await editCart(line.id, next ? "set" : "remove", next, false, draft?.destination);
+    }
+    const reference = /^(?:add )?(woh wala|wo wala|वो वाला|pehla|dusra|doosra|teesra|first|second|third|fourth|fifth)(?: wala)?(?: add kar do)?[.!]*$/i.exec(message);
     const double = /^(?:do kar do|दो कर दो)[.!]*$/i.test(message);
     if (!state.question && !searchOnly && (double || reference) && !draft?.checkout && draft?.stage !== "choose") {
       if (previous.version !== beforeVersion) return choose;
       const ids = state.selected ?? [];
-      const index = [["pehla","first"],["dusra","doosra","second"],["teesra","third"]]
+      const index = [["pehla","first"],["dusra","doosra","second"],["teesra","third"],["fourth"],["fifth"]]
         .findIndex(group => group.includes(reference?.[1].toLowerCase() ?? ""));
       const id = index >= 0 ? ids[index] : ids.length === 1 ? ids[0] : undefined;
       if (!id) return choose;
@@ -223,7 +239,8 @@ export async function respond(
       ...sharedContext(history, previous, cart, cart.items, cart.total, profile),
       language: state.language, tone: state.tone, likes: state.likes, people: state.people, hint: state.hint,
     });
-    const simple = searchOnly ? simpleSearch(message) : checkoutLanguage(message) ? "preview" : undefined;
+    const simple = optionsRequest ? (optionsRequest.another ? "another" : "options")
+      : searchOnly ? simpleSearch(message) : checkoutLanguage(message) ? "preview" : undefined;
     const result = await interpret(
       message,
       {
@@ -786,12 +803,27 @@ export async function respond(
           (action !== "swap" || d.id !== from.id),
       );
       if (memory) {
+        if (comparison) {
+          const anchor = cart.items.find(item => item.id === ids[0])
+            ?? (await search({ text: ids[0] })).find(item => item.id === ids[0]);
+          if (!anchor) return choose;
+          if (!memory.rejected.includes(family(anchor.name))) memory.rejected.push(family(anchor.name));
+          if (comparison === "cheaper") memory.filters.maxPrice = anchor.price - 1;
+          else {
+            if (!anchor.spice_level) return "That dish is already at spice level zero.";
+            delete memory.filters.minSpice;
+            memory.cravings = memory.cravings.filter(c => c !== "spicy");
+            memory.filters.maxSpice = anchor.spice_level - 1;
+          }
+        }
         state.recommendation = memory;
         state.selected = [];
         // A rejected option is never eligible for "add it", even if the
         // ranking service fails or the shortlist has been exhausted.
         const fits = (d: Dish) => (!cart.rules.spend || cart.total + d.price <= cart.rules.spend)
-          && (!perItem || d.price <= perItem);
+          && (!perItem || d.price <= perItem)
+          && (memory.filters.maxPrice === undefined || d.price <= memory.filters.maxPrice)
+          && (memory.filters.maxSpice === undefined || d.spice_level <= memory.filters.maxSpice);
         const eligible = candidates.filter(fits);
         let options = shortlist(eligible, memory, state.hint);
         const exactCount = options.length;
@@ -818,7 +850,8 @@ export async function respond(
           const chosen = options.find(d => d.id === ranked?.id);
           const liked = options.find(d => state.likes?.some(like => d.name.toLowerCase().includes(like.toLowerCase())));
           const dish = (state.hint && !simple) || supplemental ? options[0] : liked ?? chosen ?? options[0];
-          const picks = [dish, ...options.filter(d => d.id !== dish.id)].slice(0, singleOrder ? 1 : 3);
+          const count = singleOrder ? 1 : optionsRequest?.count ?? requestedCount(message) ?? 3;
+          const picks = [dish, ...options.filter(d => d.id !== dish.id)].slice(0, count);
           if (state.hint === "hungry") picks.sort((a,b) => a.eta - b.eta);
           memory.offered = family(picks[0].name);
           state.drink = memory.cravings.includes("drink");

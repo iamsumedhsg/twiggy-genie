@@ -112,7 +112,7 @@ export async function recommend(message: string, context: object, signal: AbortS
   return rank.run();
 }
 
-export async function interpret(message: string, context: object, signal: AbortSignal, simple?: "another" | "cool" | "hungry" | "preview") {
+export async function interpret(message: string, context: object, signal: AbortSignal, simple?: "another" | "options" | "cool" | "hungry" | "preview") {
   if (simple) {
     // The caller recognized the entire command. Keep normal cart, address
     // and consent checks downstream, even for a model-free preview.

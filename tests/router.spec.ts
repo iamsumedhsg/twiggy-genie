@@ -3,6 +3,23 @@ import { needsSafetyReview, parseDecision, routeChat } from "../lib/agents/route
 import { decode } from "../lib/agents/protocol";
 import { namedQuantity, resolveAnswer, socialStream } from "../lib/agents/dialogue";
 import { readState } from "../lib/agents/state";
+import { optionRequest, relativeQuantity, requestedCount } from "../lib/agents/followups";
+
+test("cart deltas and suggestion counts are distinct and preserve qualified requests", () => {
+  expect(relativeQuantity("add two more")).toBe(2);
+  expect(relativeQuantity("do kam kar do")).toBe(-2);
+  expect(relativeQuantity("aur ek")).toBe(1);
+  for (const message of ["do more", "do less", "one more?", "one more under 200", "don't remove one",
+    "one more and checkout", "two more options", "two fewer without nuts"])
+    expect(relativeQuantity(message)).toBeUndefined();
+  expect(optionRequest("Show me a cheaper one")).toMatchObject({count:1, comparison:"cheaper"});
+  expect(optionRequest("kuch kam teekha")?.comparison).toBe("milder");
+  expect(optionRequest("2-4 more options")).toMatchObject({count:4, another:true});
+  expect(optionRequest("eight ideas")?.count).toBe(5);
+  expect(optionRequest("two cheaper options without peanuts")).toBeUndefined();
+  expect(requestedCount("2–3 more sweet dishes under 200")).toBe(3);
+  expect(requestedCount("meal for four people")).toBeUndefined();
+});
 
 test("the classifier can only return one of four intents and a language", () => {
   const result = (content: unknown, more = {}) => ({

@@ -6,6 +6,7 @@ import { commerce, Refusal } from "../../../lib/commerce";
 import { currentSession, json } from "../../../lib/session";
 import { no, quantityRequest, respond, yes } from "../../../lib/genie";
 import { checkoutLanguage, rememberTurn, resolveAnswer } from "../../../lib/agents/dialogue";
+import { optionRequest, relativeQuantity } from "../../../lib/agents/followups";
 import { cartAdvice } from "../../../lib/agents/advice";
 import { converse } from "../../../lib/intent";
 import { routeChat } from "../../../lib/agents/router";
@@ -111,7 +112,7 @@ export async function POST(req: Request) {
         const direct = yes.test(message) || no.test(message);
         const checkout = checkoutLanguage(message);
         const advice = cartAdvice(message);
-        const decision = direct || checkout || advice || quantityRequest(message)
+        const decision = direct || checkout || advice || quantityRequest(message) || relativeQuantity(message) || optionRequest(message)
           ? { intent: "shopping" as const, language: checkout ?? (advice?.hindi ? "Hinglish" as const : claim.previous.language ?? "English"),
               resolution: resolveAnswer(claim.previous, direct ? (yes.test(message) ? "accept" : "decline") : "other") }
           : await routeChat(message, claim.previous, claim.history, signal,

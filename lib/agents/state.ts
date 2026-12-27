@@ -35,7 +35,7 @@ const stateSchema = z.strictObject({
   recommendation: z.strictObject({
     cravings, filters, rejected: z.array(z.string().max(100)).max(100),
     seen: z.array(z.string().max(100)).max(100).optional(),
-    shown: z.array(z.string().max(100)).max(3).optional(),
+    shown: z.array(z.string().max(100)).max(5).optional(),
     offered: z.string().max(100).optional(),
   }).optional(),
   draft: draftSchema.optional(),

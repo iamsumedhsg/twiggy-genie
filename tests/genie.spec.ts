@@ -576,6 +576,55 @@ for (const width of [390, 1440]) {
   });
 }
 
+test("relative edits use the saved cart version and never revive checkout", async ({page}) => {
+  const {send, view} = await startDosaTest(page);
+  await send("Hi, add D2114", "₹272");
+  await page.reload();
+  await send("one more", "₹544");
+  await send("Preview my cart", "Over your default");
+  await send("ek aur", "₹816");
+  await send("yes", "fresh preview");
+  await send("two fewer", "₹272");
+  await send("two fewer", "What quantity");
+  const before = await view();
+  expect(before.items).toMatchObject([{id:"D2114",quantity:1}]);
+  const edit = await page.request.post("/api/account/commerce", {
+    headers: {origin:new URL(page.url()).origin},
+    data: {action:"edit",version:before.cart.version,changes:[{id:"D2114",quantity:2}]},
+  });
+  expect(edit.ok()).toBeTruthy();
+  await page.reload();
+  await send("one more", "cart changed");
+  expect(await view()).toMatchObject({items:[{id:"D2114",quantity:2}],orders:[]});
+  await send("two fewer", "Updated cart");
+  expect(await view()).toMatchObject({items:[],orders:[]});
+});
+
+for (const comparison of ["cheaper", "milder"]) {
+  test(comparison + " results respect the requested count and ask before ambiguous edits", async ({page}) => {
+    const {send, view} = await startDosaTest(page);
+    await send("Hi, add D2114", "₹272");
+    await page.reload();
+    await send("Show me two " + comparison + " options", "Which one");
+    const picks = page.locator(".menu-result").last().locator(".pick");
+    await expect(picks).toHaveCount(2);
+    const verifyComparison = async () => {
+      for (const row of await picks.allInnerTexts()) {
+        if (comparison === "cheaper") expect(Number(row.match(/₹(\d+)/)?.[1])).toBeLessThan(272);
+        else expect(Number(row.match(/Spice (\d+)/)?.[1])).toBeLessThan(4);
+      }
+    };
+    await verifyComparison();
+    await page.reload();
+    await send("one more", "Which dish");
+    await send("something cheaper", "Which dish");
+    await send("Show me five more options", "Which one");
+    await expect(picks).toHaveCount(5);
+    await verifyComparison();
+    expect(await view()).toMatchObject({items:[{id:"D2114",quantity:1}],orders:[]});
+  });
+}
+
 test("Hinglish alternatives, saved IDs and explicit preview consent", async ({page}) => {
   const {send, view} = await startDosaTest(page);
   await send("Bhai bahut bhuk lagi hai", "Inmein se");
