@@ -1,6 +1,7 @@
 import { interruption } from "../../../lib/agents/provider-error";
 import { z } from "zod";
 import type { ChatCard } from "../../../lib/agents/cards";
+import { dishAnswer, type MenuRows } from "../../../lib/agents/dish-answers";
 import { database } from "../../../lib/db";
 import { commerce, Refusal } from "../../../lib/commerce";
 import { currentSession, json } from "../../../lib/session";
@@ -73,7 +74,7 @@ export async function POST(req: Request) {
     if (!row) return;
     if (prior?.idle)
       await tx`DELETE FROM genie_turns WHERE owner=${owner} AND login_digest=${login} AND id<>${id}`;
-    const history = await tx<Exchange[]>`WITH completed AS NOT MATERIALIZED (
+    const history = await tx<(Exchange & { dishes: MenuRows | null })[]>`WITH completed AS NOT MATERIALIZED (
       SELECT seq, request AS "user", response->>'text' AS genie, state->>'question' AS question,
         state->>'intent' AS intent, response->'card'->'dishes' AS dishes
       FROM genie_turns WHERE owner=${owner} AND login_digest=${login} AND response IS NOT NULL
@@ -84,6 +85,7 @@ export async function POST(req: Request) {
     ORDER BY seq`;
     return {
       previous: readState(prior?.idle ? null : prior?.state),
+      menu: history.findLast(turn => turn.dishes?.length)?.dishes ?? [],
       history: recall(history, message),
       until: row.until,
       reset: !prior || prior.idle,
@@ -117,7 +119,9 @@ export async function POST(req: Request) {
         const direct = yes.test(message) || no.test(message);
         const checkout = checkoutLanguage(message);
         const advice = cartAdvice(message);
-        const decision = direct || checkout || advice || quantityRequest(message) || relativeQuantity(message) || optionRequest(message)
+        const answer = dishAnswer(message, claim.menu, claim.previous.dialogue?.expecting === "explanation");
+        const decision = answer ? { intent: "food" as const, language: answer.language, resolution: "normal" as const }
+          : direct || checkout || advice || quantityRequest(message) || relativeQuantity(message) || optionRequest(message)
           ? { intent: "shopping" as const, language: checkout ?? (advice?.hindi ? "Hinglish" as const : claim.previous.language ?? "English"),
               resolution: resolveAnswer(claim.previous, direct ? (yes.test(message) ? "accept" : "decline") : "other") }
           : await routeChat(message, claim.previous, claim.history, signal,
@@ -141,7 +145,9 @@ export async function POST(req: Request) {
           }
           const hi = state.language === "Hinglish";
           const hindi = state.language === "Hindi";
-          if (decision.resolution === "dismiss") {
+          if (answer) {
+            text = answer.text;
+          } else if (decision.resolution === "dismiss") {
             text = hindi ? "ठीक है।" : hi ? "Theek hai." : "No problem.";
           } else if (decision.resolution === "specify") {
             text = hindi ? (claim.previous.pending ? "ऑर्डर नहीं दिया गया। पहले नया प्रीव्यू माँगें।" : "कौन सा विकल्प चाहिए?")
@@ -180,6 +186,10 @@ export async function POST(req: Request) {
         const topic = decision.resolution === "search" && claim.previous.offeredSearch
           ? claim.previous.dialogue?.topic ?? message : message;
         state.dialogue = rememberTurn(state, topic, text, card);
+        if (answer?.clarify) state.dialogue.expecting = "explanation";
+        else if (answer && claim.previous.dialogue &&
+          ["choice","suggestion"].includes(claim.previous.dialogue.expecting))
+          state.dialogue = claim.previous.dialogue;
         if (decision.resolution === "specify" && claim.previous.dialogue?.expecting === "choice")
           state.dialogue = { ...claim.previous.dialogue, prompt: text };
       } catch (error) {

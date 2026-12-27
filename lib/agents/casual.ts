@@ -59,7 +59,7 @@ export async function casualReply(owner: string, message: string, history: Excha
   checkProvider(response);
   if (!response.ok || !response.body) throw Error("Casual provider unavailable");
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  const stream = socialStream(language, emit);
+  const stream = socialStream(language, emit, message, history.slice(-4).map(turn => turn.genie));
   let buffer = "", text = "", finished = false, size = 0;
   try {
     while (true) {

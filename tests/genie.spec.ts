@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { dialogue, recall } from "../lib/agents/receipt";
+import { dishAnswer } from "../lib/agents/dish-answers";
 
 const revisit = "Show my original suggestion again";
 
@@ -278,11 +279,16 @@ test("recall ranks older names, bounds context and strips private fields", () =>
   expect(history.every(t => t.genie === "[delivery summary]\n[order]")).toBe(true);
 });
 
+async function repeatThanks(send: (message:string, expected:string) => Promise<void>) {
+  for (const wording of ["You're welcome!", "Anytime!", "You're welcome!", "My pleasure!", "You're welcome!"])
+    await send("thanks!", wording);
+}
+
 test("opening search survives five turns and reload but stays within one login", async ({page}) => {
   const {send, view, login} = await startDosaTest(page, "jain");
   await send("Hey Genie, how are you?", "Hi there!");
   await send("Suggest Lemon Rice", "Other options");
-  for (let i = 0; i < 5; i++) await send("thanks!", "Hi there!");
+  await repeatThanks(send);
   await page.reload();
   await send(revisit, "Other options");
   await expect(page.locator(".menu-result").last().locator("h3").first()).toContainText("Lemon Rice");
@@ -295,7 +301,7 @@ test("opening search survives five turns and reload but stays within one login",
   expect(response.ok()).toBe(true);
   await page.reload();
   await expect(page.locator(".question")).toHaveCount(0);
-  await send("thanks!", "Hi there!");
+  await send("thanks!", "You're welcome!");
   expect(contexts.get("thanks!")?.history).toEqual([]);
 });
 
@@ -311,13 +317,13 @@ test("expired preview cannot be confirmed or restored by recalling the opening",
       WHERE owner = (SELECT id FROM users WHERE email = ${login.email})`;
     expect(expired.count).toBe(1);
     await send("yes", "expired");
-    for (let i = 0; i < 5; i++) await send("thanks!", "Hi there!");
+    await repeatThanks(send);
     expect(contexts.get("thanks!")?.history[0]).toMatchObject({user:"Hi, add D2114", recalled:true});
     await send("yes", "fresh preview");
     await sql`UPDATE genie_turns SET started = now() - interval '31 minutes'
       WHERE owner = (SELECT id FROM users WHERE email = ${login.email})`;
     await page.reload();
-    await send("thanks!", "Hi there!");
+    await send("thanks!", "You're welcome!");
     expect(contexts.get("thanks!")?.history).toEqual([]);
     expect(await view()).toMatchObject({total:272, orders:[]});
   } finally {
@@ -627,7 +633,7 @@ for (const width of [390, 1440]) {
     await expect(page.locator(".thread details")).toHaveCount(0);
     await send("Hi, add D2114", "₹272");
     expect(contexts.get("Hi, add D2114")?.history.at(-1)?.genie).toBe("Hi there!");
-    await send("thanks!", "Hi there!");
+    await send("thanks!", "You're welcome!");
     expect(contexts.get("thanks!")?.cart?.total).toBe(272);
     expect(contexts.get("thanks!")?.history.at(-1)?.user).toBe("Hi, add D2114");
     await page.reload();
@@ -672,6 +678,57 @@ test("relative edits use the saved cart version and never revive checkout", asyn
   expect(await view()).toMatchObject({items:[{id:"D2114",quantity:2}],orders:[]});
   await send("two fewer", "Updated cart");
   expect(await view()).toMatchObject({items:[],orders:[]});
+});
+
+test("dish answers distinguish variants and ties without capturing mixed requests", () => {
+  const first = {id:"D0001", name:"Rice", restaurant:"A", price:90, eta:20.3, spice_level:1, rating:4, veg_type:"veg", allergens:[]};
+  const rows = [first, {...first,id:"D0002",restaurant:"B",eta:20.9,spice_level:3,rating:4.5}];
+  expect(dishAnswer("Which arrives faster?", rows)?.text.split("\n")[0]).toContain("Rice (D0001) and Rice (D0002)");
+  expect(dishAnswer("Which is highest rated?", rows)?.text.split("\n")[0]).toMatch(/— Rice \(D0002\)$/);
+  expect(dishAnswer("Kaunsa kam teekha hai?", rows)?.text.split("\n")[0]).toMatch(/— Rice \(D0001\)$/);
+  expect(dishAnswer("Explain Rice", rows)?.text).toContain("Which dish");
+  expect(dishAnswer("Why D0002?", rows)?.text).toContain("Highest rating");
+  for (const message of ["compare them and add one", "which is cheaper under 100", "why this, I'm allergic to peanuts", "something cheaper"])
+    expect(dishAnswer(message,rows)).toBeUndefined();
+});
+
+test("displayed facts survive reload and small talk without edits or consent", async ({page}) => {
+  const {send,view} = await startDosaTest(page);
+  await send("Hi, add D2114", "₹272");
+  await send("Show me two cheaper options", "Which one");
+  const before = await view();
+  const picks = page.locator(".menu-result").last().locator(".pick");
+  const facts = await picks.evaluateAll(nodes => nodes.map(node => ({
+    name: node.querySelector("h3")!.textContent!,
+    id: node.querySelector("code")!.textContent!,
+    venue: node.querySelector("small")!.textContent!.replace(/^\d+\. /,""),
+    rating: node.querySelectorAll("small")[1].textContent!,
+    price: node.querySelector("strong")!.textContent!,
+    eta: node.textContent!.match(/\d+ min/)![0],
+    spice: node.textContent!.match(/Spice \d\/5/)![0],
+  })));
+  expect(facts).toHaveLength(2);
+  await page.reload();
+  await send("Why this?", "Which dish");
+  await page.reload();
+  await send("2", facts[1].id);
+  expect((await view()).cart.version).toBe(before.cart.version);
+  await send("Explain the second one", facts[1].id);
+  const reply = page.locator(".reply").last();
+  for (const value of Object.values(facts[1])) await expect(reply).toContainText(value);
+  await send("Compare first and second", "Among the options shown");
+  for (const row of facts) for (const value of Object.values(row)) await expect(reply).toContainText(value);
+  await send("Kaunsa sasta hai?", "Sabse sasta");
+  const cheapest = Math.min(...facts.map(d => Number(d.price.slice(1))));
+  const heading = (await reply.innerText()).split("\n")[0];
+  for (const row of facts) expect(heading.includes(row.id)).toBe(Number(row.price.slice(1)) === cheapest);
+  await send("hello", "Hi there!");
+  await page.reload();
+  await send("hello", "Hello!");
+  await send("Preview my cart", "Reply yes");
+  await send("Which one is spicier?", "Spiciest");
+  await send("yes", "fresh preview");
+  expect(await view()).toMatchObject({cart:{version:before.cart.version},total:272,orders:[]});
 });
 
 for (const comparison of ["cheaper", "milder"]) {

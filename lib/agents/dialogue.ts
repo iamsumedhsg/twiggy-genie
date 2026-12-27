@@ -42,7 +42,17 @@ export function socialPrompt(language: NonNullable<State["language"]>) {
     (language === "Hinglish" ? "Use Roman Hindi. " : "") + JSON.stringify(social[language]);
 }
 
-export function socialStream(language: NonNullable<State["language"]>, emit: (part: string) => void) {
+const variations = {
+  English: [["You're welcome!", "Anytime!", "My pleasure!"], ["Hi there!", "Hello!", "Hey!"],
+    ["Got it.", "I hear you."], ["I'm doing well, thanks!", "Doing great, thanks!"],
+    ["Glad to hear it!", "That's good to hear!"], ["That sounds tough.", "That sounds hard."]],
+  Hinglish: [["Koi baat nahi.", "Khushi hui!"], ["Namaste!", "Arre hello!"],
+    ["Samajh gaya.", "Haan, samjha."], ["Mast.", "Sahi hai!"], ["Main badhiya hoon, shukriya!", "Main bhi theek hoon!"]],
+  Hindi: [["कोई बात नहीं।", "खुशी हुई!"], ["नमस्ते!", "नमस्कार!"], ["समझ गया।", "जी, समझ गया।"]],
+};
+
+export function socialStream(language: NonNullable<State["language"]>, emit: (part: string) => void,
+  message = "", recent: string[] = []) {
   let pending = "";
   return {
     push(part: string) { pending += part; },
@@ -57,6 +67,20 @@ export function socialStream(language: NonNullable<State["language"]>, emit: (pa
         rest = rest.slice(line.length).trim();
       }
       if (!selected.length) selected.push(allowed[0]);
+      const groups = variations[language];
+      if (/^(thanks|thank you|shukriya|dhanyavaad|धन्यवाद)[.!।]*$/i.test(message))
+        selected.splice(0, selected.length, groups[0][0]);
+      // Rotate only within a vetted meaning, even if the provider repeats itself.
+      for (const [index, line] of selected.entries()) {
+        const group = groups.find(lines => lines.includes(line));
+        if (!group) continue;
+        const last = recent.findLast(reply => group.some(value => reply.includes(value)));
+        if (last?.includes(line)) {
+          const used = (value: string) => recent.findLastIndex(reply => reply.includes(value));
+          const next = group.filter(value => !selected.includes(value)).sort((a,b) => used(a) - used(b))[0];
+          if (next) selected[index] = next;
+        }
+      }
       selected.forEach((line, index) => emit((index ? " " : "") + line));
       return selected.join(" ");
     },
