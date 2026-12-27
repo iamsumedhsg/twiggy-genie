@@ -1,3 +1,4 @@
+import { compoundRequest, type QuotedBasket } from "../../../lib/agents/compound";
 import { interruption } from "../../../lib/agents/provider-error";
 import { z } from "zod";
 import type { ChatCard } from "../../../lib/agents/cards";
@@ -8,7 +9,7 @@ import { currentSession, json } from "../../../lib/session";
 import { no, quantityRequest, respond, yes } from "../../../lib/genie";
 import { basketRequest } from "../../../lib/agents/basket-request";
 import { addGroup } from "../../../lib/agents/group";
-import { checkoutLanguage, rememberTurn, resolveAnswer } from "../../../lib/agents/dialogue";
+import { checkoutLanguage, rememberTurn, resolveAnswer, socialAnswer } from "../../../lib/agents/dialogue";
 import { optionRequest, relativeQuantity } from "../../../lib/agents/followups";
 import { cartAdvice } from "../../../lib/agents/advice";
 import { converse } from "../../../lib/intent";
@@ -76,9 +77,10 @@ export async function POST(req: Request) {
     if (!row) return;
     if (prior?.idle)
       await tx`DELETE FROM genie_turns WHERE owner=${owner} AND login_digest=${login} AND id<>${id}`;
-    const history = await tx<(Exchange & { dishes: MenuRows | null })[]>`WITH completed AS NOT MATERIALIZED (
+    const history = await tx<(Exchange & { dishes: MenuRows | null; quote: QuotedBasket | null })[]>`WITH completed AS NOT MATERIALIZED (
       SELECT seq, request AS "user", response->>'text' AS genie, state->>'question' AS question,
-        state->>'intent' AS intent, response->'card'->'dishes' AS dishes
+        state->>'intent' AS intent, response->'card'->'dishes' AS dishes,
+        CASE WHEN response->'card' ? 'proposal' THEN response->'card'->'basket' END AS quote
       FROM genie_turns WHERE owner=${owner} AND login_digest=${login} AND response IS NOT NULL
     )
     (SELECT * FROM completed ORDER BY seq DESC LIMIT 60)
@@ -88,6 +90,7 @@ export async function POST(req: Request) {
     return {
       budget: Number(profile.budget),
       previous: readState(prior?.idle ? null : prior?.state),
+      quote: history.at(-1)?.quote ?? undefined,
       menu: history.findLast(turn => turn.dishes?.length)?.dishes ?? [],
       history: recall(history, message),
       until: row.until,
@@ -124,8 +127,12 @@ export async function POST(req: Request) {
         const checkout = checkoutLanguage(message);
         const basket = basketRequest(message, claim.menu, claim.budget);
         const advice = cartAdvice(message);
-        const answer = dishAnswer(message, claim.menu, claim.previous.dialogue?.expecting === "explanation");
-        const decision = basket ? { intent: "shopping" as const, language: basket.language, resolution: "normal" as const }
+        const compound = compoundRequest(message);
+        const social = socialAnswer(message);
+        const answer = dishAnswer(message, claim.menu, claim.previous.dialogue?.expecting === "explanation", claim.quote);
+        const shopping = basket ?? compound;
+        const decision = social ? { intent: "casual" as const, language: social.language, resolution: "normal" as const }
+          : shopping ? { intent: "shopping" as const, language: shopping.language, resolution: "normal" as const }
           : answer ? { intent: "food" as const, language: answer.language, resolution: "normal" as const }
           : direct || checkout || advice || quantityRequest(message) || relativeQuantity(message) || optionRequest(message)
           ? { intent: "shopping" as const, language: checkout ?? (advice?.hindi ? "Hinglish" as const : claim.previous.language ?? "English"),
@@ -151,7 +158,9 @@ export async function POST(req: Request) {
           }
           const hi = state.language === "Hinglish";
           const hindi = state.language === "Hindi";
-          if (answer) {
+          if (social) {
+            text = social.text;
+          } else if (answer) {
             text = answer.text;
           } else if (decision.resolution === "dismiss") {
             text = hindi ? "ठीक है।" : hi ? "Theek hai." : "No problem.";
@@ -187,7 +196,7 @@ export async function POST(req: Request) {
           },
           claim.history,
           result => { card = result; },
-          decision.resolution === "search", another, basket,
+          decision.resolution === "search", another, basket, compound,
         );
         const topic = decision.resolution === "search" && claim.previous.offeredSearch
           ? claim.previous.dialogue?.topic ?? message : message;

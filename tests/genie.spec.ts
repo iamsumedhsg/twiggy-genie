@@ -3,6 +3,8 @@ import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { dialogue, recall } from "../lib/agents/receipt";
+import { compoundRequest } from "../lib/agents/compound";
+import { socialAnswer } from "../lib/agents/dialogue";
 import { dishAnswer } from "../lib/agents/dish-answers";
 import { basketRequest } from "../lib/agents/basket-request";
 
@@ -269,6 +271,66 @@ async function startDosaTest(page: Page, diet = "veg", allergy = "") {
     ).json();
   return { send, view, login };
 }
+
+test("compound shortcuts reject mixed instructions and extra restrictions", () => {
+  for (const message of ["Don't add one D2114 but don't check out", "Add D2114 if safe but don't check out",
+    "Add D2114 without peanuts but don't check out", "Make it two but don't check out?",
+    "Suggest two mild dishes under ₹300 without dairy, just show me the options."])
+    expect(compoundRequest(message)).toBeUndefined();
+  expect(socialAnswer("I'm allergic to peanuts. Tell me a joke.")).toBeUndefined();
+  expect(basketRequest("Hey, dinner for 4, 2 Jain and 2 veg without peanuts. Show me the plan first.", [], 500)).toBeUndefined();
+  expect(dishAnswer("Don't add anything. Which dish is the cheapest and add it?", [])).toBeUndefined();
+});
+
+test("compound social requests answer the ask without searching", async ({page}) => {
+  const {send, view} = await startDosaTest(page);
+  for (const [message, expected] of [
+    ["Hey Genie, I just got home after a long day. How are you doing?", "I'm doing well"],
+    ["Work was exhausting, can you cheer me up with a joke?", "two-tired"],
+    ["Hey Genie, I'm bored. Tell me a joke and keep it short.", "two-tired"],
+    ["Arre bhai, kya haal hai? Main toh ekdum badhiya hoon.", "main bhi badhiya"],
+    ["Bhai, aaj ka din badiya tha, tu kaisa hai?", "main bhi badhiya"],
+    ["Aaj baarish ho rahi hai aur mood mast hai, ek joke suna na.", "Windows"],
+    ["Haha, thanks for that! Good night, take care.", "You're welcome! Good night"],
+  ]) {
+    await send(message, expected);
+    await expect(page.locator(".thread article").last().locator("details")).toHaveCount(0);
+  }
+  expect(await view()).toMatchObject({items:[],orders:[]});
+});
+
+for (const width of [390,1440]) test("compound edits exclude checkout and group comparisons stay read-only " + width, async ({page}) => {
+  await page.setViewportSize({width,height:900});
+  const {send,view} = await startDosaTest(page);
+  await send("Hey, dinner for 4 people, 2 are Jain and 2 vegetarian, everything under ₹1200. Show me the plan first.", "For 4 people");
+  await expect(page.locator(".reply").last()).toContainText("Jain friendly");
+  await page.reload();
+  await send("Thanks, but don't add anything. Which dish is the cheapest and what's the ETA?", "Basket ETA");
+  const comparison = await page.locator(".reply").last().innerText();
+  expect(comparison).toContain("₹272 each");
+  expect(comparison).toContain("Basket ETA 33 min");
+  expect(new Set(comparison.match(/D\d{4}/g)).size).toBe(4);
+  expect(await view()).toMatchObject({cart:{rules:{spend:1199,diets:[]}},items:[],orders:[]});
+  await send("Hi Genie, add one D2114 to my cart but don't place the order.", "₹272");
+  await page.reload();
+  await send("Thanks, make it two and tell me the new total, but don't check out.", "₹544");
+  await expect(page.locator(".preview-result")).toHaveCount(0);
+  expect(await view()).toMatchObject({items:[{id:"D2114",quantity:2}],total:544,orders:[]});
+});
+
+test("qualified suggestions retain allergies and price without adding", async ({page}) => {
+  const {send,view} = await startDosaTest(page,"nonveg");
+  await send("Hey, I'm vegetarian and allergic to peanuts. Suggest two mild dishes under ₹300, just show me the options.", "Which one");
+  const picks = page.locator(".menu-result").last().locator(".pick");
+  await expect(picks).toHaveCount(2);
+  for (const pick of await picks.all()) await expect(pick).toContainText(/Spice [0-2]\/5/);
+  expect(await view()).toMatchObject({cart:{rules:{spend:299,diets:["veg"],allergens:["peanut"]}},items:[],orders:[]});
+  await send("Bhai, bahut bhook lagi hai, 250 ke andar kuch spicy veg options dikhao, abhi cart mein mat daalna.", "Inmein");
+  for (const pick of await picks.all()) await expect(pick).toContainText(/Spice [45]\/5/);
+  await send("Inme se sabse sasta kaunsa hai aur kitni der mein aayega?", "Sabse sasta");
+  await expect(page.locator(".reply").last()).toContainText("ETA");
+  expect(await view()).toMatchObject({cart:{rules:{spend:250}},items:[],orders:[]});
+});
 
 test("group requests require complete quantities and preserve extra restrictions for extraction", () => {
   expect(basketRequest("Masala dosa for 4 people", [], 500)).toMatchObject({group:{food:"masala dosa"}});
@@ -571,7 +633,7 @@ test("a craving searches immediately and a named selection adds only the shown d
   await send("ek pav bhaji", "Ho gaya");
   expect(await view()).toMatchObject({items:[{id,quantity:1}],orders:[]});
   await send(offer, "Aur koi option nahi mila");
-  await send("Tell me a joke", "Hi there!");
+  await send("Tell me a joke", "two-tired");
   await send("bilkul", "Samajh gaya.");
   await expect(page.locator(".thread article").last().locator("details")).toHaveCount(0);
   expect(await view()).toMatchObject({items:[{id,quantity:1}],orders:[]});
@@ -810,7 +872,7 @@ for (const width of [390, 1440]) {
     await send("Hey Genie, how are you?", "Hi there!");
     await expect(page.locator(".thread details")).toHaveCount(0);
     await send("Hi, add D2114", "₹272");
-    expect(contexts.get("Hi, add D2114")?.history.at(-1)?.genie).toBe("Hi there!");
+    expect(contexts.get("Hi, add D2114")?.history.at(-1)?.genie).toBe("Hi there! I'm doing well, thanks!");
     await send("thanks!", "You're welcome!");
     expect(contexts.get("thanks!")?.cart?.total).toBe(272);
     expect(contexts.get("thanks!")?.history.at(-1)?.user).toBe("Hi, add D2114");
@@ -826,7 +888,7 @@ for (const width of [390, 1440]) {
     await expect(page.locator(".preview-result")).toContainText("₹544");
     await page.screenshot({path: test.info().outputPath("preview.png"), animations: "disabled"});
     await expect(page.getByRole("button", {name: "Yes, place order"})).toBeInViewport();
-    await send("Tell me a joke", "Hi there!");
+    await send("Tell me a joke", "two-tired");
     await send("yes", "fresh preview");
     await send("bye", "interrupted");
     expect(await view()).toMatchObject({total:544, orders:[]});

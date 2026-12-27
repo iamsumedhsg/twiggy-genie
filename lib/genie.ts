@@ -10,6 +10,7 @@ import { basketCard, menuCard, type ChatCard } from "./agents/cards";
 import { orderingServer } from "./mcp";
 import { interpret, recommend } from "./intent";
 import { family, invitation, nextRecommendation, shortlist } from "./agents/recommendations";
+import type { compoundRequest } from "./agents/compound";
 import { checkoutLanguage, namedQuantity, simpleSearch } from "./agents/dialogue";
 import { optionRequest, relativeQuantity, requestedCount } from "./agents/followups";
 import { Refusal, type View } from "./commerce";
@@ -91,6 +92,7 @@ export async function respond(
   discoveryOnly: boolean,
   alternatives = false,
   basket?: ReturnType<typeof basketRequest>,
+  compound?: ReturnType<typeof compoundRequest>,
 ) {
   const client = new Client({ name: "Genie", version: "1" });
   const server = orderingServer(database(), owner);
@@ -156,7 +158,7 @@ export async function respond(
       return await replaceBasket(proposal.lines);
     }
     const optionsRequest = optionRequest(message);
-    const searchOnly = !!optionsRequest || discoveryOnly || !!state.hint || (!pending && previous.offeredSearch && yes.test(message));
+    const searchOnly = compound?.kind === "search" || !!optionsRequest || discoveryOnly || !!state.hint || (!pending && previous.offeredSearch && yes.test(message));
     if (yes.test(message) && !searchOnly) {
       if (
         !pending ||
@@ -314,6 +316,13 @@ export async function respond(
     if ((delta || comparison) && previous.version !== undefined && previous.version !== beforeVersion)
       return "Your cart changed. Which dish do you mean?";
     if (comparison && ids.length !== 1) return choose;
+    if (compound && compound.kind !== "search") {
+      if (state.question) return "Please clarify your pending restriction first.";
+      if (compound.kind === "add") return await editCart(compound.id, "add", 1, false);
+      if (previous.version !== beforeVersion || ids.length !== 1 || draft?.stage === "choose" ||
+          draft?.stage === "address" || !cart.items.some(item => item.id === ids[0])) return choose;
+      return await editCart(ids[0], "set", 2, false, draft?.destination);
+    }
     if (delta && !state.question) {
       if (ids.length !== 1 || draft?.stage === "choose" || draft?.stage === "address") return choose;
       const line = cart.items.find(item => item.id === ids[0]);
@@ -340,7 +349,8 @@ export async function respond(
       ...sharedContext(history, previous, cart, cart.items, cart.total, profile),
       language: state.language, tone: state.tone, likes: state.likes, people: state.people, hint: state.hint,
     });
-    const simple = optionsRequest ? (optionsRequest.another ? "another" : "options")
+    const search = compound?.kind === "search" ? compound : undefined;
+    const simple = search ? "options" : optionsRequest ? (optionsRequest.another ? "another" : "options")
       : searchOnly ? simpleSearch(message) : checkoutLanguage(message) ? "preview" : undefined;
     const result = await interpret(
       message,
@@ -378,6 +388,10 @@ export async function respond(
       throw result.error;
     }
     const a = result.action;
+    if (a && search) {
+      Object.assign(a.filters, search.filters);
+      a.hinglish = hi;
+    }
     const failed = !a || (!simple && !result.extraction) || signal.aborted;
     // Ignore evidence found only inside the exact dish label. A separate
     // declaration still goes through both the model and the literal parser.
@@ -395,7 +409,7 @@ export async function respond(
       question,
       problem,
       perItem,
-    } = reconcile(message, cart.rules, result.extraction, failed);
+    } = reconcile(search?.query ?? message, cart.rules, result.extraction, failed);
     if (question && state.question !== "diet") state.question = question;
 
     const oldSpend = cart.rules.spend;

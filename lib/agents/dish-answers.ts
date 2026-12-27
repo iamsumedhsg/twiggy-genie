@@ -1,3 +1,4 @@
+import { conversationalText, quoteComparison, type QuotedBasket } from "./compound";
 import type { ChatCard } from "./cards";
 
 export type MenuRows = Extract<ChatCard, {kind:"menu"}>["dishes"];
@@ -15,8 +16,16 @@ const positions = [["first","pehla","pehle"], ["second","dusra","doosra"], ["thi
 const normalize = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
 
 // Only complete, read-only questions can bypass restriction extraction.
-export function dishAnswer(message: string, rows: MenuRows, awaitingDish = false) {
-  const text = normalize(message).replace(/[?!.]+$/, "");
+export function dishAnswer(message: string, rows: MenuRows, awaitingDish = false,
+  quote?: QuotedBasket) {
+  let text = normalize(message).replace(/[?!.]+$/, "");
+  const questionText = conversationalText(message).replace(/^(?:but )?(?:don't|do not) add anything[., ]+/, "");
+  if (/^which(?: dish| one| option)? is (?:the )?cheapest(?: and what(?:'s| is) the eta)?$/.test(questionText)) {
+    if (quote?.items.length) return {language:"English" as const, text:quoteComparison(quote), clarify:false};
+    text = "which is cheapest";
+  }
+  if (/^(?:inme se )?sabse sasta kaunsa hai(?: aur kitni der mein aayega)?$/.test(questionText))
+    text = "kaunsa sabse sasta hai";
   const hi = /\b(kaun|kaunsa|konsa|hai|karo|kyu|kyun|batao|jaldi|sasta|pehla|dusra|wala)\b/.test(text);
   const language = hi ? "Hinglish" as const : "English" as const;
   const reply = (text: string, clarify = false) => ({language, text, clarify});

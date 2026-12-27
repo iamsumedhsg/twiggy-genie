@@ -1,3 +1,4 @@
+import { conversationalText } from "./compound";
 import type { State } from "./state";
 import type { ChatCard } from "./cards";
 
@@ -14,19 +15,43 @@ export function checkoutLanguage(message: string) {
 }
 
 // Only vetted social sentences can reach the client, including on streamed replies.
+const jokes = {
+  English: "Why did the bicycle fall over? It was two-tired.",
+  Hinglish: "Computer ko thand lagi toh usne Windows band kar diye.",
+};
 const social = {
   English: ["Got it.", "Hi there!", "Hello!", "I'm doing well, thanks!", "I'm good too, thanks!",
     "You're welcome!", "Anytime!", "Glad to hear it!", "That sounds tough.", "I'm listening.",
     "Take care!", "Nice to meet you!", "That made me smile.", "Rainy days have their own charm.",
-    "Why did the bicycle fall over? It was two-tired."],
+    jokes.English],
   Hinglish: ["Samajh gaya.", "Namaste!", "Arre hello!", "Main badhiya hoon, shukriya!", "Mast.",
     "Sahi hai!", "Sun ke achha laga!", "Koi baat nahi.", "Main sun raha hoon.", "Apna khayal rakhna.",
     "Baarish ka apna hi maza hai.", "Milke achha laga!", "Bhai, main bhi badhiya hoon!",
-    "Computer ko thand lagi toh usne Windows band kar diye."],
+    jokes.Hinglish],
   Hindi: ["समझ गया।", "नमस्ते!", "मैं ठीक हूँ, धन्यवाद।", "कोई बात नहीं।", "सुनकर अच्छा लगा।",
     "मैं सुन रहा हूँ।", "अपना ख़याल रखिए।", "मिलकर अच्छा लगा।", "बारिश का अपना ही मज़ा है।",
     "कंप्यूटर को ठंड लगी तो उसने विंडोज़ बंद कर दीं।"],
 };
+
+export function socialAnswer(message: string) {
+  const text = conversationalText(message);
+  const english = (text: string) => ({language:"English" as const, text});
+  const roman = (text: string) => ({language:"Hinglish" as const, text});
+  // Discard only recognized social context. Never swallow an allergy or cart instruction.
+  const request = text.replace(/^(?:(?:work|today) was (?:exhausting|tough)|i'm (?:bored|tired)|i had a (?:long|rough) day)[,.! ]+/, "")
+    .replace(/^(?:aaj )?(?:baarish ho rahi hai|mood mast hai)(?: aur mood mast hai)?[, ]+/, "")
+    .replace(/^(?:please |can you |could you )/, "");
+  if (/^(?:tell me (?:a |one )?|cheer me up with a |make (?:me )?a )(?:short |funny )?joke(?: and keep it short)?$/.test(request))
+    return english(jokes.English);
+  if (/^(?:ek )?joke suna(?:o| na| do)?$/.test(request))
+    return roman(jokes.Hinglish);
+  if (/^(?:(?:i just got home after )?a long day[., ]+)?how are you(?: doing)?$/.test(request))
+    return english((text.includes("long day") ? "Sounds like a long day. I hope you get some rest! " : "Hi there! ") + "I'm doing well, thanks!");
+  if (/^(?:aaj ka din badh?iya tha[, ]+)?(?:kya haal hai|(?:tu |tum )?kais[ae] (?:hai|ho))(?:[?, ]+main toh (?:ekdum )?badhiya hoon)?$/.test(text))
+    return roman(text.includes("din ") || text.includes("main ") ? "Sun ke achha laga! Bhai, main bhi badhiya hoon!" : "Main badhiya hoon, shukriya!");
+  if (/^(?:haha[, ]+)?(?:thanks|thank you)(?: for that)?[.! ,]+(?:good ?night|bye)(?:[, ]+take care)?$/.test(message.toLowerCase().replace(/[.!]+$/, "")))
+    return english("You're welcome! " + (text.includes("night") ? "Good night, take care!" : "Take care!"));
+}
 
 // Exact search phrases contain no additional constraints or cart instructions.
 export function simpleSearch(message: string): "cool" | "hungry" | "another" | undefined {

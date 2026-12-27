@@ -28,6 +28,8 @@ export const addGroup = /^add (?:all|them all|all of (?:them|these))(?: to (?:my
 
 // Only consume complete group requests. Leave extra qualifiers to restriction extraction.
 export function groupRequest(text: string): Group | undefined {
+  text = text.replace(/^(?:hey|hi|hello)(?: genie)?[,! ]+/, "")
+    .replace(/[., ]+(?:please )?show (?:me |us )?the (?:plan|basket|quote) first$/, "");
   const limit = /\b(?:everything )?(under|below|within|up to|budget(?: of)?) (?:₹|rs\.?|inr)? *(\d+(?:,\d{3})*)(?: total)?\b/.exec(text);
   const price: Price | undefined = limit ? {
     value: Number(limit[2].replaceAll(",", "")),
