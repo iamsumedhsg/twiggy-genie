@@ -10,8 +10,14 @@ for (const width of [390, 1440])
     test.setTimeout(90000);
     await page.setViewportSize({ width, height: 900 });
     await purchase(page);
-    await page.getByRole("link", {name:"Orders", exact:true}).click();
-    await expect(page).toHaveURL(/\/orders$/);
+    const badge = page.locator(".delivery-float");
+    await expect(badge).toBeVisible();
+    const href = await badge.getAttribute("href");
+    await page.goto("/genie");
+    await expect(badge).toHaveAttribute("href", href!);
+    await page.screenshot({path:"test-results/float-chat-"+width+".png"});
+    await badge.click();
+    await expect(page).toHaveURL(/\/orders\?id=/);
     const delivery = page.getByLabel("Delivery progress");
     await expect(delivery.locator("li")).toHaveCount(5);
     const id = (await page.locator(".delivery article p").first().innerText()).replace("Order ID ", "");
@@ -22,6 +28,8 @@ for (const width of [390, 1440])
       for (const [index, seconds] of [16, 61, 121, 181].entries()) {
         await db`UPDATE orders SET placed=now()-${seconds}*interval '1 second' WHERE id=${id}`;
         await expect(delivery.locator("li").nth(index+1)).toHaveAttribute("aria-current","step",{timeout:10000});
+        if (index === 3) await expect(badge).toHaveCount(0);
+        else await expect(badge).toContainText(["Accepted","Preparing","Out for delivery"][index]);
         if (index === 1) {
           await expect(page.getByRole("button", {name:"Cancel order"})).toHaveCount(0);
           await page.screenshot({path:"test-results/delivery-"+width+".png"});

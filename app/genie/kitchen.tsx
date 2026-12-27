@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, ShoppingBag, SlidersHorizontal, MapPin, Plus } from "lucide-react";
+import { deliveryChanged } from "../orders/floating";
 import Tracker from "../orders/tracker";
 import { useEffect, useState } from "react";
 import type { Command, View, Result } from "../../lib/commerce";
@@ -42,6 +43,7 @@ export default function Kitchen({ initial, city, initialMenu }: { initialMenu: R
       setSearch(n => n + 1);
       return setMenu(result.menu);
     }
+    if (result.order) deliveryChanged();
     const fresh = result.cart ? result : await send("commerce", { action: "view" });
     if (!fresh) return;
     setView(fresh);

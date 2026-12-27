@@ -6,7 +6,7 @@ Create an account at `/signup`, save a profile and open `/genie` for chat or `/d
 
 Open /discover after saving your delivery details. Add a dish and adjust its quantity. Switching restaurants asks whether to replace the current basket. Use Change address to edit the delivery details and return to your cart. Preview the items, amount, ETA, address and warnings. A preview expires after ten minutes. Acknowledge any warnings before placing the order. Above INR 2,000, confirm a second time. Orders are simulated and no payment is collected.
 
-Open /orders or follow Track delivery from a chat receipt. The five stages advance automatically over three demo minutes. The ETA stays as quoted at checkout. Before preparation starts, choose Cancel order and confirm, or choose Keep order. Use Track in history to select a different receipt. Order again checks current availability, prices and your restrictions before asking to fill or replace your cart. Review and confirm separately to place another order.
+While a delivery is active, tap the floating status icon on any signed-in page to open the newest active receipt. A count appears for multiple active orders. Visit /orders to choose another receipt. The five stages advance automatically over three demo minutes. The ETA stays as quoted at checkout. Before preparation starts, choose Cancel order and confirm, or choose Keep order. Use Track in history to select a different receipt. Order again checks current availability, prices and your restrictions before asking to fill or replace your cart. Review and confirm separately to place another order.
 
 ## Genie chat
 

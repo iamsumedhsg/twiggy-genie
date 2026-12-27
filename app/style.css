@@ -354,3 +354,26 @@ footer { padding-bottom: 40px }
 
 .quantity-tools { margin-bottom: 12px }
 .quantity-tools button { min-width: 44px; min-height: 44px }
+
+.delivery-float {
+  position:fixed; z-index:5; left:clamp(6px,calc(2vw - 12px),3vw); bottom:20px;
+  width:110px; padding:12px 6px; border:1px solid var(--line); border-radius:22px;
+  color:var(--text); background:#2b221b; box-shadow:0 7px 20px #0005;
+  display:flex; flex-direction:column; align-items:center; gap:7px; text-decoration:none;
+  font:650 13px/1.2 var(--display); text-align:center;
+}
+.delivery-float:hover { border-color:var(--amber) }
+.delivery-ring { display:grid; position:relative; width:46px; height:46px; border-radius:50%; padding:3px }
+.delivery-ring > span { display:grid; place-items:center; color:var(--amber); background:var(--panel); border-radius:50% }
+.delivery-ring b { position:absolute; top:-3px; right:-5px; padding:2px 5px; border-radius:16px; background:var(--amber); color:var(--bg); font:600 11px var(--mono) }
+@media(max-width:800px), (max-height:640px) {
+  .delivery-float { left:50%; transform:translateX(-50%); bottom:6px; width:max-content; padding:5px 16px 5px 6px; flex-direction:row; gap:10px; border-radius:28px }
+  .delivery-ring { width:34px; height:34px }
+  .delivery-ring svg { width:18px }
+  nav + main:has(+ .delivery-float) { height:calc(100dvh - 56px); overflow-y:auto }
+  main:has(+ .delivery-float) .conversation { height:100% }
+}
+@media(max-width:800px) {
+  .delivery-float { bottom:calc(87px + env(safe-area-inset-bottom)) }
+  nav + main:has(+ .delivery-float) { height:calc(100dvh - 140px - env(safe-area-inset-bottom)) }
+}

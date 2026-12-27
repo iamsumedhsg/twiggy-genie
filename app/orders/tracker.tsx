@@ -1,75 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Bike, Check, ChefHat, CircleCheck, MapPin, PackageCheck, ReceiptText } from "lucide-react";
+import { useState } from "react";
+import { Check, MapPin } from "lucide-react";
 import type { Receipt, Result, View } from "../../lib/commerce";
 import { useRequest } from "../request";
 
-const steps = [
-  ["PLACED", "Order placed", ReceiptText],
-  ["ACCEPTED", "Accepted", PackageCheck],
-  ["PREPARING", "Preparing", ChefHat],
-  ["OUT_FOR_DELIVERY", "Out for delivery", Bike],
-  ["DELIVERED", "Delivered", CircleCheck],
-] as const;
-const stage = (status: string) => steps.findIndex(([key]) => key === status);
-const done = (status: string) => status === "CANCELLED" || status === "DELIVERED";
-type State = Pick<Receipt, "id" | "status">;
+import { steps, stage, done, deliveryChanged, useDelivery } from "./floating";
 type Proposal = { version: number; replacing: boolean; summary: NonNullable<Result["quote"]> };
 
 export default function Tracker({ initial, selected, compact = false, refreshCart }: {
   initial: Receipt[]; selected?: string; compact?: boolean; refreshCart?: () => void;
 }) {
   const [focus, select] = useState(selected ?? initial.find(o => !done(o.status))?.id ?? initial[0]?.id);
-  const [updates, setUpdates] = useState<Record<string, string>>({});
-  const [offline, setOffline] = useState(false);
+  const {updates, offline} = useDelivery();
   const [confirm, setConfirm] = useState(false);
   const [proposal, setProposal] = useState<Proposal>();
   const { send, message, pending, setMessage } = useRequest();
-  function advance(rows: State[]) {
-    setUpdates(old => {
-      const next = {...old};
-      for (const {id, status} of rows) {
-        if (!done(old[id]) && (status === "CANCELLED" || stage(status) > stage(old[id]))) next[id] = status;
-      }
-      return next;
-    });
-  }
   const orders = initial.map(o => {
     const status = updates[o.id];
     return !done(o.status) && (status === "CANCELLED" || stage(status) > stage(o.status)) ? {...o, status} : o;
   });
-  const active = orders.filter(o => !done(o.status)).map(o => o.id).join(",");
-  useEffect(() => {
-    if (!active) return;
-    let disposed = false;
-    let running = false;
-    async function poll() {
-      if (document.hidden || running) return;
-      running = true;
-      try {
-        const res = await fetch("/api/account/delivery", { method: "POST", headers: {"Content-Type":"application/json"},
-          body: JSON.stringify(active.split(",")), signal: AbortSignal.timeout(8000) });
-        if (disposed) return;
-        if (res.status === 401) return window.location.replace("/login");
-        if (!res.ok) throw Error();
-        const rows: State[] = await res.json();
-        if (!disposed) { advance(rows); setOffline(false); }
-      } catch {
-        if (!disposed) setOffline(true);
-      } finally { running = false; }
-    }
-    void poll();
-    const timer = setInterval(poll, 4000);
-    window.addEventListener("online", poll);
-    document.addEventListener("visibilitychange", poll);
-    return () => {
-      disposed = true;
-      clearInterval(timer);
-      window.removeEventListener("online", poll);
-      document.removeEventListener("visibilitychange", poll);
-    };
-  }, [active]);
+  const active = orders.some(o => !done(o.status));
   const order = orders.find(o => o.id === focus) ?? orders[0];
   if (!order) return null;
   const progress = stage(order.status);
@@ -82,7 +33,7 @@ export default function Tracker({ initial, selected, compact = false, refreshCar
   }
   async function cancel() {
     const result = await send("commerce", {action: "cancel", order: order.id});
-    if (result?.order) advance([result.order]);
+    if (result?.order) deliveryChanged();
     setConfirm(false);
   }
   async function repeat() {

@@ -1,3 +1,6 @@
+import DeliveryProvider from "./orders/floating";
+import { deliveryUpdates } from "../lib/commerce";
+import { database } from "../lib/db";
 import type { Metadata } from "next";
 import { currentUser } from "../lib/session";
 import Navigation from "./navigation";
@@ -10,9 +13,10 @@ export const metadata: Metadata = { title: "Twiggy", description: "Discover rest
 
 export default async function Layout({ children }: { children: React.ReactNode }) {
   const owner = await currentUser();
+  const content = <main id="main" tabIndex={-1}>{children}</main>;
   return <html lang="en"><body>
     <a className="skip" href="#main">Skip to content</a>
     {owner && <Navigation />}
-    <main id="main" tabIndex={-1}>{children}</main>
+    {owner ? <DeliveryProvider initial={await deliveryUpdates(database(), owner)}>{content}</DeliveryProvider> : content}
   </body></html>;
 }

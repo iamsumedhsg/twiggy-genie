@@ -1,4 +1,5 @@
 ﻿"use client";
+import { deliveryChanged } from "../orders/floating";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { ArrowUpRight, Send, Soup } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
@@ -147,6 +148,7 @@ export default function Chat({ initial }: { initial: View }) {
       await history().catch(() => {});
     } finally {
       await refresh();
+      deliveryChanged();
       sending.current = false;
       setBusy(false);
     }

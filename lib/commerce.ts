@@ -105,6 +105,17 @@ function status(row: OrderRow, now: number) {
   return { id: row.id, status: lifecycle(now - row.placed.getTime(), row.cancelled), items: row.items };
 }
 
+// Include previously active IDs for one last update after cancellation or delivery.
+export async function deliveryUpdates(sql: ISql, owner: string, known: string[] = []) {
+  const rows = await sql<Pick<OrderRow,"id"|"placed"|"cancelled">[]>
+    `SELECT id,placed,cancelled FROM orders WHERE owner=${owner}
+      AND ((NOT cancelled AND placed > now() - interval '180 seconds')
+        ${known.length ? sql`OR id IN ${sql(known)}` : sql``})
+      ORDER BY placed DESC, id DESC`;
+  const now = Date.now();
+  return rows.map(row => ({id: row.id, status: lifecycle(now - row.placed.getTime(), row.cancelled)}));
+}
+
 // Keep original checkout details independent of later profile and menu edits.
 export async function receipts(sql: ISql, owner: string, clock = Date.now, recent = false) {
   const rows = await sql<(OrderRow & { address: string; eta: number; total: number })[]>

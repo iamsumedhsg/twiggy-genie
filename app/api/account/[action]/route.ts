@@ -1,4 +1,4 @@
-import { commerce, Refusal, lifecycle } from "../../../../lib/commerce";
+import { commerce, Refusal, deliveryUpdates } from "../../../../lib/commerce";
 import { personalToken } from "../../../../lib/credentials";
 import { browserProfile, normalize } from "../../../../lib/profile";
 import { cookies } from "next/headers";
@@ -49,12 +49,9 @@ export async function POST(request: Request, context: RouteContext<"/api/account
     const owner = await currentUser();
     if (!owner) return json({ to: "/login" }, 401);
     if (action === "delivery") {
-      const ids = z.array(z.uuid()).min(1).safeParse(body);
+      const ids = z.array(z.uuid()).safeParse(body);
       if (!ids.success) return json({ error: "Invalid order IDs." }, 400);
-      const rows = await sql<{ id: string; placed: Date; cancelled: boolean }[]>
-        `SELECT id,placed,cancelled FROM orders WHERE owner=${owner} AND id IN ${sql(ids.data)}`;
-      const now = Date.now();
-      return json(rows.map(row => ({ id: row.id, status: lifecycle(now - row.placed.getTime(), row.cancelled) })));
+      return json(await deliveryUpdates(sql, owner, ids.data));
     }
     if (action === "commerce") {
       try {

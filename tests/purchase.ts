@@ -31,6 +31,7 @@ export async function purchase(page: Page) {
     await page.getByLabel("I accept the warnings").check();
     await button(name).click();
   };
+  await expect(page.locator(".delivery-float")).toHaveCount(0);
   await find("D2103");
   await expect(page.locator(".feedback")).toContainText("contains peanut");
   await find("D2114");
@@ -59,6 +60,7 @@ export async function purchase(page: Page) {
   await expect(page.getByText("Your cart is empty.")).toBeVisible();
   await page.reload();
   await expect(page.getByText(/Order ID /)).toHaveCount(1);
+  await expect(page.locator(".delivery-float")).toBeVisible();
   await button("Track").click();
   await expect(page.getByLabel("Delivery progress")).toBeVisible();
   await expect(page.locator(".destination")).toContainText("Bengaluru city centre");
@@ -67,6 +69,7 @@ export async function purchase(page: Page) {
   await button("Cancel order").click();
   await button("Confirm cancellation").click();
   await expect(page.getByText("CANCELLED", { exact: true })).toBeVisible();
+  await expect(page.locator(".delivery-float")).toHaveCount(0);
   await find("D2118");
   await change(8);
   await preview();
@@ -80,6 +83,7 @@ export async function purchase(page: Page) {
   await expect(page.getByText(/Order ID /)).toHaveCount(2);
   await expect(page.getByText("Your cart is empty.")).toBeVisible();
   await page.getByRole("link", { name: "Profile" }).click();
+  await expect(page.locator(".delivery-float")).toBeVisible();
   await expect(page.locator(".orders article")).toHaveCount(2);
   await expect(page.locator(".orders")).toContainText("CANCELLED");
   await page.getByRole("link", { name: "Track or cancel orders" }).click();
