@@ -1,5 +1,7 @@
 # Twiggy Genie implementation tracker
 
+2026-12-27. Manual checkout and delivery passed locally at d79eed5 on phase/06-delivery. See [Phase 06 evidence](06-delivery.md). Genie provider work is deferred. Production remains paused.
+
 On 2026-12-27 the owner selected the local Genie implementation for Phase 06. Resume `phase/06-delivery` at `ff51b92`, a direct child of `genie/routed-chat` at `c961238`. Keep unrelated edits on main separate. Use the [local delivery and guided deployment sequence](06-delivery.md#local-delivery-and-guided-deployment) below in place of earlier deployment timing.
 
 Phase 05 [compound requests](05-dialogue.md) passed 65 local tests at `7689f7a` on `genie/routed-chat` on 2026-12-27. The review regressions passed with fixture providers. Production remains paused. Hosted checks and live provider verification are outstanding.
