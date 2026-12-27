@@ -1,5 +1,15 @@
 # Genie dialogue management
 
+## Group baskets, 2026-12-27
+
+Continued Phase 05 on `genie/routed-chat` from `ddf57d4`. Tested `0afea94`. For a complete group request, search_restaurants returns eligible dishes. Genie ranks single-restaurant combinations by variety, rating and cost, including a lowest-cost option for each subgroup. It uses the active spend limit or, when absent, the saved budget. A stricter stated limit persists. Subgroup counts apply to the proposed meal only. Additional qualifiers go through normal restriction extraction.
+
+At /genie in Edge at 390 and 1440 px, use a Bengaluru nonveg account with a peanut allergy and ₹500 default. Send “Plan dinner for 4 people, 2 Jain and 2 veg under ₹1,200”. Expect one quote, an empty cart, no order and an inclusive ₹1,199 limit. Reload and choose Fill cart. Observed four portions, both dietary allocations, no peanuts, one restaurant and the displayed total. No preview or order was created. Declining a subsequent replacement kept all lines.
+
+“Feed 6 people, 2 are vegetarian, everything under 1500 total” followed by “add all” filled an empty cart with six portions including at least two vegetarian ones. The same reply to a Masala Dosa replacement kept the existing cart. Changing a quoted Jain flag in disposable PostgreSQL before approval blocked the whole operation. Impossible counts, a non-veg request on a veg profile and ten meals within ₹400 produced no edits to cart lines.
+
+With installed dependencies, run `npm.cmd run typecheck`, `npm.cmd run build`, then `$env:TEMP=(Resolve-Path temp).Path; $env:TMP=$env:TEMP; $env:BROWSER_CHANNEL='msedge'; $env:TWIGGY_LIVE_SMOKE='0'; node scripts/test-database.mjs --accounts` outside the Windows sandbox for PostgreSQL user lookup. The runner supplies DATABASE_URL and TOKEN_KEY, migrates and verifies two seeds, then serves Next on loopback port 3174 with fixture providers. Baseline 54 and intermediate 58 tests passed. At `7a86176` Playwright collection required explicit JSON import attributes. Added them and verified 60 tests with `node node_modules/@playwright/test/cli.js test --list`. Typecheck, build, both seeds, all 60 tests and Git diff checks passed on the rerun. No hosted or live model verification. Production stays paused.
+
 ## Repeat orders and explicit cart replacement, 2026-12-27
 
 Continued Phase 05 on `genie/routed-chat` from `456d34b`. At `2299e8c`, Genie uses view_cart to find the latest non-cancelled order among the ten most recent, falling back to the newest if all were cancelled. An explicit order UUID goes through the same owner-scoped track_order. A proposed basket is priced and checked through view_cart. A missing or disallowed item blocks the whole repeat. A nonempty cart or a price difference requires a direct reply to the displayed proposal. An unchanged repeat into an empty cart needs no extra cart approval. The versioned add_to_cart replacement checks every price and restriction again before writing all lines in one transaction. Approval does not place an order.

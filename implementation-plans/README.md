@@ -1,5 +1,7 @@
 # Twiggy Genie implementation tracker
 
+Phase 05 [group baskets](05-dialogue.md) passed 60 local tests at `0afea94` on `genie/routed-chat` on 2026-12-27. All seven Genie improvements passed locally. Production remains paused.
+
 Phase 05 [repeat orders and cart replacement](05-dialogue.md) passed 54 local tests at `2299e8c` on `genie/routed-chat` on 2026-12-27. One affordable group basket is next. Production remains paused.
 
 Phase 05 [displayed dish answers and casual replies](05-dialogue.md) passed 50 local tests at `ab5852a` on `genie/routed-chat` on 2026-12-27. Repeat orders and explicit cart replacement are next. Production remains paused.

@@ -1,9 +1,10 @@
 Twiggy Genie progress report
 
 Current status
-Phase 05 repeat orders and explicit cart replacement passed locally on genie/routed-chat at 2299e8c. Main and phase/05-genie remain unchanged. Production remains paused.
+All seven Phase 05 Genie improvements passed locally on genie/routed-chat at 0afea94. Main and phase/05-genie remain unchanged. Production remains paused.
 
 Frontend progress
+Genie shows one group basket with quantities, dietary portions, restaurant and total. Approval after reload updates the cart only.
 Genie shows a proposed basket when a repeat costs a different amount or would replace a cart. Approval updates the basket only. Checkout needs a new preview.
 Genie explains and compares displayed options by price, ETA, spice and rating. A number supplied to clarify an explanation stays read-only after reload. Greetings and thanks vary.
 Genie can recover from a brief model interruption during an add request without duplicating the item.
@@ -11,10 +12,10 @@ Genie can revisit the opening food request after five intervening turns and a re
 Genie adjusts unambiguous cart quantities after reload and asks about stale or ambiguous targets. Suggestion cards show up to five eligible dishes and retain cheaper or milder filters across follow-ups. Checkout still requires explicit confirmation.
 
 Verification and blockers
-Typecheck, build and 54 local tests passed with fixture models and disposable PostgreSQL. The earlier live model walkthrough covered 359438c. Hosted workflows remain unverified.
+Typecheck, build and 60 local tests passed with fixture models and disposable PostgreSQL. The earlier live model walkthrough covered 359438c. Hosted workflows remain unverified.
 
 Next session
-Continue genieWorkflow.md step 7. Propose one affordable group basket after checking quantities, subgroup diets, one restaurant and total.
+Review the completed genieWorkflow.md changes for Phase 05 handoff. Keep the 40-intent evaluation in Phase 06.
 Keep Production paused. Before release reconcile the diverged remote history, apply migrations 004 and 005 to the intended database and verify hosted journeys with authorization.
 
 Session history (append dated entries; preserve earlier entries)
@@ -172,3 +173,7 @@ Typecheck, build, both seed checks, 48 baseline and 50 final tests passed. No lo
 2026-12-27 | Repeat orders and cart replacement
 At 2299e8c Edge verified multi-item repeats, explicit replacement after reload, refusal, stale proposals, repricing and a changed diet. Cart approval cannot place an order. Both MCP protocols checked atomic refusals.
 Windows Temp cleanup returned EBUSY after the first baseline. Using project temp passed all 50 baseline tests. Typecheck, build, both seed checks and 54 final tests passed. No local blocker. Next verify one affordable group basket. Production remains paused.
+
+2026-12-27 | Group baskets
+At 0afea94 Edge verified a four-person Jain and vegetarian split, a six-person meal, single-restaurant pricing, reload, refusal, changed eligibility and budget enforcement. Approval created no order.
+The 54-test baseline and 58 intermediate tests passed. Playwright collection failed at 7a86176 and passed after adding explicit JSON import attributes. Typecheck, build, both seed checks and 60 final tests passed. No local blocker. Next review Phase 05 handoff. Production remains paused.
