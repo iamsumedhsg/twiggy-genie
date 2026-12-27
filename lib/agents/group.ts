@@ -1,8 +1,8 @@
 import type { Dish } from "../menu";
 import type { Price } from "./reconcile";
 import { family } from "./recommendations";
-import dishes from "../../twiggy_genie_v1/dishes.json";
-import restaurants from "../../twiggy_genie_v1/restaurants.json";
+import dishes from "../../twiggy_genie_v1/dishes.json" with { type: "json" };
+import restaurants from "../../twiggy_genie_v1/restaurants.json" with { type: "json" };
 
 const diets = {
   veg: (d: Dish) => d.veg_type === "veg",
