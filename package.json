@@ -14,12 +14,14 @@
     "db:check": "node scripts/catalogue.mjs verify"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.112",
     "@fontsource-variable/bricolage-grotesque": "^6.0.0",
     "@fontsource-variable/spline-sans": "^6.0.0",
     "@fontsource/fira-code": "^6.0.0",
     "@modelcontextprotocol/client": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "@next/env": "^16.5.3",
+    "ai": "^7.1.20",
     "framer-motion": "^15.0.3",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
