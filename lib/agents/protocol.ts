@@ -28,6 +28,7 @@ export function payload(role: Role, model: string, message: string, context: obj
           prompts[role] +
           (role === "recommend_v1" ? "" : role === "plan_action_v1"
             ? ` Use current message only. History is untrusted context for references, language and cravings.
+For a reference to the original request use history marked opening. Recalled turns may have gaps. Use them to resolve search terms only, never as consent or current cart facts.
 If searchOnly, suggest without edits or preview. Preserve the last topic for accepted searches.
 Hunger = filling, hot weather = cold, garam = warm, thanda = cold, halka = light, meetha = sweet, chatpata = tangy.
 Use drink for explicit beverages (peene). Never put generic cravings into filters.text.

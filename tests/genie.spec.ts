@@ -2,6 +2,9 @@ import { test, expect, type Page } from "@playwright/test";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
+import { dialogue, recall } from "../lib/agents/receipt";
+
+const revisit = "Show my original suggestion again";
 
 const original = "Order something spicy under 300 that arrives in 30 minutes";
 const rainySnack = "toh kuch chatpata under 150 rupees";
@@ -163,7 +166,9 @@ const provider = createServer(async (req, res) => {
     res.writeHead(503).end();
     return;
   }
-  const f = fixtures[message];
+  const f = message === revisit
+    ? fixtures[context.history.find((turn: {opening?: boolean}) => turn.opening)?.user]
+    : fixtures[message];
   if (name === "recommend_v1") rankings.set(message, context.candidates);
   const args = name === "recommend_v1" ? {
     id: message === snack ? context.candidates.find((d: {name: string}) => d.name.startsWith("Pav Bhaji")).id :
@@ -250,6 +255,63 @@ async function startDosaTest(page: Page, diet = "veg", allergy = "") {
     ).json();
   return { send, view, login };
 }
+
+test("recall ranks older names, bounds context and strips private fields", () => {
+  const turns = Array.from({length: 60}, (_, i) => ({
+    user: "request " + i, genie: "Private address · 30 min\n" + randomUUID(),
+    intent: "shopping", dishes: [{name: i === 7 ? "Lemon Rice" : "Idli"}],
+  }));
+  const history = dialogue(recall(turns, "Show earlier lemon rice options"));
+  expect(history.map(t => t.user)).toEqual([0,7,54,55,56,57,58,59].map(i => "request " + i));
+  expect(history.every(t => t.genie === "[delivery summary]\n[order]")).toBe(true);
+});
+
+test("opening search survives five turns and reload but stays within one login", async ({page}) => {
+  const {send, view, login} = await startDosaTest(page, "jain");
+  await send("Hey Genie, how are you?", "Hi there!");
+  await send("Suggest Lemon Rice", "Other options");
+  for (let i = 0; i < 5; i++) await send("thanks!", "Hi there!");
+  await page.reload();
+  await send(revisit, "Other options");
+  await expect(page.locator(".menu-result").last().locator("h3").first()).toContainText("Lemon Rice");
+  expect(contexts.get(revisit)?.history[0]).toMatchObject({opening:true, recalled:true, user:"Suggest Lemon Rice"});
+  expect(await view()).toMatchObject({items:[],orders:[]});
+
+  const response = await page.request.post("/api/account/login", {
+    headers: {origin:new URL(page.url()).origin}, data:login,
+  });
+  expect(response.ok()).toBe(true);
+  await page.reload();
+  await expect(page.locator(".question")).toHaveCount(0);
+  await send("thanks!", "Hi there!");
+  expect(contexts.get("thanks!")?.history).toEqual([]);
+});
+
+test("expired preview cannot be confirmed or restored by recalling the opening", async ({page}) => {
+  const {send, view, login} = await startDosaTest(page);
+  await send("Hi, add D2114", "₹272");
+  await send("Preview my cart", "Reply yes");
+  const url = new URL(process.env.DATABASE_URL!);
+  expect(url.host).toBe("127.0.0.1:55432");
+  const sql = postgres(url.href);
+  try {
+    const expired = await sql`UPDATE previews SET expires = now() - interval '1 minute'
+      WHERE owner = (SELECT id FROM users WHERE email = ${login.email})`;
+    expect(expired.count).toBe(1);
+    await send("yes", "expired");
+    for (let i = 0; i < 5; i++) await send("thanks!", "Hi there!");
+    expect(contexts.get("thanks!")?.history[0]).toMatchObject({user:"Hi, add D2114", recalled:true});
+    await send("yes", "fresh preview");
+    await sql`UPDATE genie_turns SET started = now() - interval '31 minutes'
+      WHERE owner = (SELECT id FROM users WHERE email = ${login.email})`;
+    await page.reload();
+    await send("thanks!", "Hi there!");
+    expect(contexts.get("thanks!")?.history).toEqual([]);
+    expect(await view()).toMatchObject({total:272, orders:[]});
+  } finally {
+    await sql.end();
+  }
+});
 
 test("one matching family is shown first with distinct eligible alternatives", async ({page}) => {
   const {send, view} = await startDosaTest(page, "jain");

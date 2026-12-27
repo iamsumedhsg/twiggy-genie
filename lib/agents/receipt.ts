@@ -1,17 +1,49 @@
 import type { Action } from "./contracts";
 import type { Draft } from "./state";
 
-export type Exchange = { user: string; genie: string; question?: string | null };
+export type Exchange = {
+  user: string;
+  genie: string;
+  question?: string | null;
+  intent?: string | null;
+  dishes?: { name: string }[] | null;
+};
 
-// Keep the four exchanges in order. Do not forward tool traces, consent tokens,
+const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{M}\d]{3,}/gu) ?? [];
+
+const isRequest = (turn: Exchange) => turn.intent === "shopping" || turn.intent === "food";
+
+// The final four are always consecutive. Older rows are reference material only.
+export function recall(turns: Exchange[], message: string) {
+  const opening = turns.find(isRequest);
+  const terms = new Set(words(message));
+  const back = /\b(earlier|before|previous\w*|again|same|those|remember|original\w*|first|pehl[aei]|shuru|wapas|dobara|wahi)\b/i.test(message);
+  const matches = turns.slice(0, -4).flatMap((turn, index) => {
+    if (turn === opening) return [];
+    const names = turn.dishes?.map(d => d.name).join(" ") ?? "";
+    const overlap = new Set(words(turn.user + " " + names).filter(w => terms.has(w))).size;
+    const score = overlap * 2 + (back && names ? 1 : 0);
+    return score > (back ? 0 : 2) ? [{ turn, score, index }] : [];
+  });
+  matches.sort((a, b) => b.score - a.score || b.index - a.index);
+  const keep = new Set(matches.slice(0, 3).map(m => m.turn));
+  return turns.filter((turn, i) => i >= turns.length - 4 || turn === opening || keep.has(turn));
+}
+
+// Keep exchanges in order. Do not forward tool traces, consent tokens,
 // order UUIDs or the address line of a server-generated checkout preview.
 export function dialogue(turns: Exchange[]) {
-  return turns.slice(-4).map(({ user, genie }) => ({
-    user,
+  const ids = /\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/gi;
+  const opening = turns.findIndex(isRequest);
+  return turns.map(({ user, genie, dishes }, i) => ({
+    user: user.replace(ids, "[order]").slice(0, i < turns.length - 4 ? 400 : 800),
+    ...(dishes?.length && { shownDishes: dishes.slice(0, 5).map(d => d.name.slice(0, 100)) }),
+    ...(i < turns.length - 4 && { recalled: true }),
+    ...(i === opening && { opening: true }),
     genie: genie
       .replace(/^.* · \d+ min$/gm, "[delivery summary]")
-      .replace(/\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b/gi, "[order]")
-      .slice(0, 1200),
+      .replace(ids, "[order]")
+      .slice(0, i < turns.length - 4 ? 400 : 1200),
   }));
 }
 

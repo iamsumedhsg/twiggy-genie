@@ -180,10 +180,11 @@ export async function respond(
     // Only retire a proven false positive. A truncated or mixed history is
     // insufficient evidence, and a Profile edit alone resolves nothing.
     if (state.question === "diet") {
-      const start = history.findLastIndex((turn) => turn.question !== "diet") + 1;
-      const pendingDiet = history.slice(start);
+      const recent = history.slice(-4);
+      const start = recent.findLastIndex((turn) => turn.question !== "diet") + 1;
+      const pendingDiet = recent.slice(start);
       if (
-        (start > 0 || history.length < 4) &&
+        (start > 0 || recent.length < 4) &&
         pendingDiet.length &&
         pendingDiet.every((turn) => cartAdvice(turn.user) || explicitAdd(turn.user)?.plain)
       )

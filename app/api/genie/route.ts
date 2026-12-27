@@ -12,6 +12,7 @@ import { converse } from "../../../lib/intent";
 import { routeChat } from "../../../lib/agents/router";
 import { casualReply, conversationContext } from "../../../lib/agents/casual";
 import { readState, type State } from "../../../lib/agents/state";
+import { recall, type Exchange } from "../../../lib/agents/receipt";
 
 export const maxDuration = 60;
 const input = z.strictObject({
@@ -72,14 +73,18 @@ export async function POST(req: Request) {
     if (!row) return;
     if (prior?.idle)
       await tx`DELETE FROM genie_turns WHERE owner=${owner} AND login_digest=${login} AND id<>${id}`;
-    const history = await tx<
-      { user: string; genie: string; question: string | null }[]
-    >`SELECT request AS "user", response->>'text' AS genie, state->>'question' AS question
+    const history = await tx<Exchange[]>`WITH completed AS NOT MATERIALIZED (
+      SELECT seq, request AS "user", response->>'text' AS genie, state->>'question' AS question,
+        state->>'intent' AS intent, response->'card'->'dishes' AS dishes
       FROM genie_turns WHERE owner=${owner} AND login_digest=${login} AND response IS NOT NULL
-      ORDER BY seq DESC LIMIT 4`;
+    )
+    (SELECT * FROM completed ORDER BY seq DESC LIMIT 60)
+    UNION
+    (SELECT * FROM completed WHERE intent IN ('food','shopping') ORDER BY seq LIMIT 1)
+    ORDER BY seq`;
     return {
       previous: readState(prior?.idle ? null : prior?.state),
-      history: history.reverse(),
+      history: recall(history, message),
       until: row.until,
       reset: !prior || prior.idle,
     };
