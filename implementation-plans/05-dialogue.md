@@ -1,5 +1,17 @@
 # Genie dialogue management
 
+## Compound requests, 2026-12-27
+
+Continued Phase 05 on `genie/routed-chat` from `93af3a4`. The local review of `0afea94` found that social context could trigger a search, a group qualifier could tighten the entire conversation, and a checkout veto could prevent the requested edit. Tested `7689f7a`. The new rules recognize bounded, complete English and Roman Hindi requests. Other phrasing still depends on contextual interpretation. The basket comparison reads the preceding saved proposal. A comparison gives no approval to fill the cart.
+
+Use the existing lockfile installation and Edge. Run `npm.cmd run typecheck`, `npm.cmd run build`, then `$env:BROWSER_CHANNEL='msedge'; $env:TEMP=(Resolve-Path temp).Path; $env:TMP=$env:TEMP; $env:TWIGGY_LIVE_SMOKE='0'; node scripts/test-database.mjs --accounts` from PowerShell with an existing writable temp directory. The runner supplies DATABASE_URL and TOKEN_KEY, migrates isolated PostgreSQL, seeds and verifies twice and runs the production app on loopback port 3174 with fixture providers. Initial sandbox startup failed at Windows user lookup with ENOMEM. The same command outside the sandbox passed the 60-test baseline and 64 intermediate tests.
+
+At /signup create a Bengaluru vegetarian account with a ₹500 default. Open /genie at 390 and 1440 px. Ask “Hey, dinner for 4 people, 2 are Jain and 2 vegetarian, everything under ₹1200. Show me the plan first.” Reload and ask for the cheapest dish and ETA without adding. Expected and observed four tied dishes at ₹272 each and 33 minutes, no cart items or orders, no conversation diet and a ₹1,199 cap. Ask to add one D2114 without placing an order, reload and make it two without checkout. Observed ₹272 then ₹544, two units, no preview or order.
+
+The social walkthrough answered check-ins, jokes and farewells without tools. On a fresh nonveg profile the vegetarian peanut allergy request produced two mild choices and a ₹299 cap. The Hinglish search tightened it to ₹250 and returned spicy choices. The price and ETA follow-up left the cart empty. Mixed qualifiers and negated edits did not match the shortcuts.
+
+Final typecheck, build, both seed verifications and all 65 tests passed in the local environment (4.1 minutes for Playwright), including guardrails and both MCP protocols. No live provider calls or deployment. Hosted acceptance and live paraphrase quality remain unverified.
+
 ## Group baskets, 2026-12-27
 
 Continued Phase 05 on `genie/routed-chat` from `ddf57d4`. Tested `0afea94`. For a complete group request, search_restaurants returns eligible dishes. Genie ranks single-restaurant combinations by variety, rating and cost, including a lowest-cost option for each subgroup. It uses the active spend limit or, when absent, the saved budget. A stricter stated limit persists. Subgroup counts apply to the proposed meal only. Additional qualifiers go through normal restriction extraction.
