@@ -43,10 +43,14 @@ export function cartAdvice(message: string): Advice | undefined {
     )
   )
     return { hindi: true };
-  const normalized = text.replace(/\b(?:(?:my|the) )?(?:current )?cart\b/g, "cart");
+  if (/^(?:(?:mera |meri )?cart (?:dikhao|dikha do|batao)|(?:mere )?cart (?:me|mein) kya hai|(?:total|bill) kitna (?:hai|hua))$/.test(text))
+    return { hindi: true };
+  const normalized = text.replace(/\b(?:(?:my|the) )?(?:current )?(?:cart|basket)\b/g, "cart");
   const clauses = normalized.split(/,? and /);
   const reads = [
-    /^(?:review|check|show(?: me)?|summari[sz]e) cart$/,
+    /^(?:(?:review|check|open|view|show(?: me)?|summari[sz]e) )?cart$/,
+    /^(?:what(?:'s| is) )?(?:(?:my|the|cart) )?(?:total|bill)$/,
+    /^(?:eta|delivery time|how much is (?:cart|my total|the bill))$/,
     /^what(?:'s| is) (?:currently )?in cart$/,
     /^(?:how much (?:of my )?budget (?:is left|remains|(?:do )?i have left)|(?:my )?remaining budget)$/,
     /^(?:how long (?:is cart expected to take|will cart take)|when will cart arrive)$/,

@@ -112,19 +112,20 @@ export async function recommend(message: string, context: object, signal: AbortS
   return rank.run();
 }
 
-export async function interpret(message: string, context: object, signal: AbortSignal, simple?: "another" | "cool" | "hungry") {
-  const { prepare, metered, cap } = provider(message, context, signal);
+export async function interpret(message: string, context: object, signal: AbortSignal, simple?: "another" | "cool" | "hungry" | "preview") {
   if (simple) {
-    // A complete literal search needs no restriction extraction. Muse ranks
-    // eligible MCP results instead of predicting an already known action.
+    // The caller recognized the entire command. Keep normal cart, address
+    // and consent checks downstream, even for a model-free preview.
+    const preview = simple === "preview";
     const action = operations.plan_action_v1.parse({
-      action: "suggest", another: simple === "another", requestPreview: false, hinglish: true,
+      action: preview ? "preview" : "suggest", another: simple === "another", requestPreview: preview, hinglish: !preview || /kar/i.test(message),
       cravings: [],
       quantity: null, source: null, restaurantName: null, destination: null,
       filters: Object.fromEntries(Object.keys(searchFiltersV1.shape).map(key => [key, null])),
     });
     return { action, extraction: undefined };
   }
+  const { prepare, metered, cap } = provider(message, context, signal);
   const plan = prepare("plan_action_v1", "AICREDITS_");
   const extract = prepare("extract_restrictions_v1", "AICREDITS_EXTRACT_");
   if (metered && !(await reservePair(database(), cap, extract.reserve, plan.reserve)))

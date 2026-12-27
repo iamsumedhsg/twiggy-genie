@@ -5,7 +5,8 @@ import { database } from "../../../lib/db";
 import { commerce, Refusal } from "../../../lib/commerce";
 import { currentSession, json } from "../../../lib/session";
 import { no, quantityRequest, respond, yes } from "../../../lib/genie";
-import { rememberTurn, resolveAnswer } from "../../../lib/agents/dialogue";
+import { checkoutLanguage, rememberTurn, resolveAnswer } from "../../../lib/agents/dialogue";
+import { cartAdvice } from "../../../lib/agents/advice";
 import { converse } from "../../../lib/intent";
 import { routeChat } from "../../../lib/agents/router";
 import { casualReply, conversationContext } from "../../../lib/agents/casual";
@@ -108,8 +109,10 @@ export async function POST(req: Request) {
       let streamed = false;
       try {
         const direct = yes.test(message) || no.test(message);
-        const decision = direct || quantityRequest(message)
-          ? { intent: "shopping" as const, language: claim.previous.language ?? "English",
+        const checkout = checkoutLanguage(message);
+        const advice = cartAdvice(message);
+        const decision = direct || checkout || advice || quantityRequest(message)
+          ? { intent: "shopping" as const, language: checkout ?? (advice?.hindi ? "Hinglish" as const : claim.previous.language ?? "English"),
               resolution: resolveAnswer(claim.previous, direct ? (yes.test(message) ? "accept" : "decline") : "other") }
           : await routeChat(message, claim.previous, claim.history, signal,
               await conversationContext(owner, claim.history, claim.previous));

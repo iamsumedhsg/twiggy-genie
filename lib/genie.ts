@@ -7,7 +7,7 @@ import { basketCard, menuCard, type ChatCard } from "./agents/cards";
 import { orderingServer } from "./mcp";
 import { interpret, recommend } from "./intent";
 import { family, invitation, nextRecommendation, shortlist } from "./agents/recommendations";
-import { namedQuantity, simpleSearch } from "./agents/dialogue";
+import { checkoutLanguage, namedQuantity, simpleSearch } from "./agents/dialogue";
 import { Refusal, type View } from "./commerce";
 import type { Dish } from "./menu";
 
@@ -223,7 +223,7 @@ export async function respond(
       ...sharedContext(history, previous, cart, cart.items, cart.total, profile),
       language: state.language, tone: state.tone, likes: state.likes, people: state.people, hint: state.hint,
     });
-    const simple = searchOnly ? simpleSearch(message) : undefined;
+    const simple = searchOnly ? simpleSearch(message) : checkoutLanguage(message) ? "preview" : undefined;
     const result = await interpret(
       message,
       {
@@ -384,19 +384,11 @@ export async function respond(
       a.destination = null;
       a.filters = { ...a.filters, text: namedItem.name };
     }
-    const review =
+    const review = simple === "preview" || (
       /\b(preview|checkout|review|order|place|mangwao|mangao)\b/i.test(message) &&
-      !/[?]|\b(not|no|mat|don['’]t)\b/i.test(message);
+      !/[?]|\b(not|no|mat|don['’]t)\b/i.test(message));
     const openSpicy = /\b(?:something|anything) spicy\b/i.test(message);
     if (alternatives) a.another = true;
-    if (/^order kar do[.!]*$/i.test(message) && !searchOnly) {
-      a.action = "preview";
-      a.requestPreview = true;
-      a.quantity = null;
-      a.another = false;
-      a.destination = null;
-      a.cravings = [];
-    }
     if (a.another && !state.hint && (!a.cravings.length || /^kuch aur[.!?]*$/i.test(message))) state.hint = previous.hint;
     if (state.hint && !(a.cravings.includes("drink") && /peene|pine|drink/i.test(message))) {
       a.cravings = ({cool: ["cold"], warm: ["warm"], gentle: ["light"], hungry: ["filling"], party: []} satisfies Record<NonNullable<State["hint"]>, typeof a.cravings>)[state.hint];

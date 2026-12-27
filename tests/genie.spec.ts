@@ -80,11 +80,17 @@ const fixtures: Record<string, Record<string, unknown>> = {
   "Add D2114 within 28 minutes": { action: "add", filters: { text: "D2114" } },
   "I am allergic to sesame": { action: "limits" },
 };
+let offlineRequests: string[] | undefined;
 const provider = createServer(async (req, res) => {
   let body = "";
   for await (const chunk of req) body += chunk;
   const { messages, tools, model, stream } = JSON.parse(body);
   const { message, context } = JSON.parse(messages[1].content);
+  if (offlineRequests) {
+    offlineRequests.push(message);
+    res.writeHead(429).end();
+    return;
+  }
   expect(context.history).toBeInstanceOf(Array);
   expect(context.cart.items).toBeInstanceOf(Array);
   expect(context.cart.total).toEqual(expect.any(Number));
@@ -590,6 +596,29 @@ test("Hinglish alternatives, saved IDs and explicit preview consent", async ({pa
   await send("haan", "PLACED");
   expect(await view()).toMatchObject({items:[]});
   expect((await view()).orders).toHaveLength(1);
+});
+
+test("cart reads and preview work offline but qualified requests still need review", async ({page}) => {
+  const {send, view} = await startDosaTest(page);
+  await send("Hi, add D2114", "₹272");
+  offlineRequests = [];
+  try {
+    await send("Cart dikhao", "₹272");
+    await send("What's my total?", "₹272");
+    await send("Proceed to checkout", "Reply yes");
+    expect((await view()).pending.summary.total).toBe(272);
+    await send("Show my basket", "₹272");
+    await send("yes", "fresh preview");
+    await send("order kar do", "Haan ya nahi");
+    await send("no", "dismissed");
+    expect(offlineRequests).toEqual([]);
+    await send("Checkout under 200", "Rate limit");
+    expect(offlineRequests).toContain("Checkout under 200");
+    expect(await view()).toMatchObject({items:[{id:"D2114",quantity:1}],orders:[]});
+    expect((await view()).pending).toBeFalsy();
+  } finally {
+    offlineRequests = undefined;
+  }
 });
 
 test("model throttling and timeouts preserve cart contents", async ({page}) => {

@@ -4,6 +4,15 @@ import type { ChatCard } from "./cards";
 type Dialogue = NonNullable<State["dialogue"]>;
 export type Answer = "accept" | "decline" | "search" | "other";
 
+// Only whole commands can skip extraction. A question, negation, dish,
+// address or restriction must still pass through contextual interpretation.
+export function checkoutLanguage(message: string) {
+  const text = message.toLowerCase().replace(/\s+/g, " ").replace(/^please /, "").replace(/[.!]+$/, "");
+  if (/^(?:order (?:kar do|karo)|checkout kar do)$/.test(text)) return "Hinglish";
+  if (/^(?:(?:proceed to )?check ?out|preview (?:my |the )?(?:cart|order)|place (?:my |the )?order|order now)(?: please)?$/.test(text))
+    return "English";
+}
+
 // Only vetted social sentences can reach the client, including on streamed replies.
 const social = {
   English: ["Got it.", "Hi there!", "Hello!", "I'm doing well, thanks!", "I'm good too, thanks!",
