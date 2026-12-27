@@ -47,6 +47,10 @@ const stateSchema = z.strictObject({
   pending: z.strictObject({ confirmation: z.uuid(), challenge: z.uuid().optional(), version }).optional(),
   proposal: z.strictObject({
     token: z.uuid(), version,
+    portions: z.array(z.strictObject({
+      id: dishId, count: z.int().positive(),
+      diet: z.enum(["veg", "jain", "eggetarian", "nonveg", "vegan", "any"]),
+    })).min(1).max(21).optional(),
     lines: z.array(z.strictObject({ id: dishId, quantity: z.int().positive(), price: z.int().nonnegative() })).min(1).max(100),
   }).optional(),
   question: z.enum(["diet", "amount", "time"]).optional(),

@@ -7,6 +7,7 @@ import { commerce, Refusal } from "../../../lib/commerce";
 import { currentSession, json } from "../../../lib/session";
 import { no, quantityRequest, respond, yes } from "../../../lib/genie";
 import { basketRequest } from "../../../lib/agents/basket-request";
+import { addGroup } from "../../../lib/agents/group";
 import { checkoutLanguage, rememberTurn, resolveAnswer } from "../../../lib/agents/dialogue";
 import { optionRequest, relativeQuantity } from "../../../lib/agents/followups";
 import { cartAdvice } from "../../../lib/agents/advice";
@@ -62,7 +63,7 @@ export async function POST(req: Request) {
   const { id, message, shown } = parsed.data;
   const sql = database();
   const claim = await sql.begin(async (tx) => {
-    const [profile] = await tx`SELECT owner FROM profiles WHERE owner=${owner} FOR UPDATE`;
+    const [profile] = await tx`SELECT budget FROM profiles WHERE owner=${owner} FOR UPDATE`;
     if (!profile) return;
     const [last] = await tx`SELECT response,started>now()-interval '65 seconds' AS active
       FROM genie_turns WHERE owner=${owner} ORDER BY seq DESC LIMIT 1`;
@@ -85,6 +86,7 @@ export async function POST(req: Request) {
     (SELECT * FROM completed WHERE intent IN ('food','shopping') ORDER BY seq LIMIT 1)
     ORDER BY seq`;
     return {
+      budget: Number(profile.budget),
       previous: readState(prior?.idle ? null : prior?.state),
       menu: history.findLast(turn => turn.dishes?.length)?.dishes ?? [],
       history: recall(history, message),
@@ -117,9 +119,10 @@ export async function POST(req: Request) {
       let card: ChatCard | undefined;
       let streamed = false;
       try {
-        const direct = yes.test(message) || no.test(message);
+        const direct = yes.test(message) || no.test(message) ||
+          (!!claim.previous.proposal?.portions && addGroup.test(message));
         const checkout = checkoutLanguage(message);
-        const basket = basketRequest(message, claim.menu);
+        const basket = basketRequest(message, claim.menu, claim.budget);
         const advice = cartAdvice(message);
         const answer = dishAnswer(message, claim.menu, claim.previous.dialogue?.expecting === "explanation");
         const decision = basket ? { intent: "shopping" as const, language: basket.language, resolution: "normal" as const }

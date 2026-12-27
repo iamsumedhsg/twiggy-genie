@@ -1,4 +1,5 @@
 import type { MenuRows } from "./dish-answers";
+import { groupRequest } from "./group";
 
 type BasketRequest = {
   language: "English" | "Hinglish";
@@ -6,11 +7,19 @@ type BasketRequest = {
   order?: string;
   id?: string;
   quantity?: number;
+} | {
+  language: "English" | "Hinglish";
+  target: "group";
+  group: NonNullable<ReturnType<typeof groupRequest>>;
+  budget: number;
 };
 
 // Match complete commands only. Qualifiers need the usual restriction extraction.
-export function basketRequest(message: string, menu: MenuRows): BasketRequest | undefined {
+export function basketRequest(message: string, menu: MenuRows, budget?: number): BasketRequest | undefined {
   const text = message.trim().toLowerCase().replace(/\s+/g, " ").replace(/^please /, "").replace(/[.!]+$/, "");
+  const group = groupRequest(text);
+  if (group && budget !== undefined)
+    return { target: "group", group, budget, language: text.includes("ke liye") ? "Hinglish" : "English" };
   const specific = /^(?:repeat|re-?order) (?:order )?([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/.exec(text);
   if (specific) return { language: "English", target: "repeat", order: specific[1] };
   if (/^(?:re-?order(?: it| that)?|(?:repeat|re-?order) (?:my |the )?(?:(?:last|previous|same) )?(?:order|meal)(?: again)?|order (?:(?:my |the )?(?:last|previous|same) (?:order|meal)|it|that) again|order again|(?:the )?same (?:order|meal|food)(?: again)?)$/.test(text))

@@ -270,6 +270,96 @@ async function startDosaTest(page: Page, diet = "veg", allergy = "") {
   return { send, view, login };
 }
 
+test("group requests require complete quantities and preserve extra restrictions for extraction", () => {
+  expect(basketRequest("Masala dosa for 4 people", [], 500)).toMatchObject({group:{food:"masala dosa"}});
+  expect(basketRequest("Biryani party for 4 people", [], 500)).toMatchObject({group:{food:"biryani"}});
+  expect(basketRequest("Plan dinner for four, two veg and one Jain under ₹1,200", [], 500)).toMatchObject({
+    target:"group", group:{people:4, parts:[{diet:"veg",count:2},{diet:"jain",count:1},{diet:"any",count:1}],
+      price:{comparison:"lt",value:1200}},
+  });
+  for (const message of ["Dinner for 4 without peanuts", "Dinner for 4 under 20 minutes", "Dinner for 4 and checkout",
+    "Do not plan dinner for 4", "Add 4 dosa", "Dinner for 4 under 500 per person"])
+    expect(basketRequest(message, [], 500)).toBeUndefined();
+});
+
+for (const width of [390,1440]) test("one quoted group basket with dietary portions " + width, async ({page}) => {
+  await page.setViewportSize({width, height:900});
+  const {send,view} = await startDosaTest(page, "nonveg", "peanut");
+  await send("Plan dinner for 4 people, 2 Jain and 2 veg under ₹1,200", "For 4 people");
+  const reply = page.locator(".reply").last();
+  await expect(reply).toContainText("Jain friendly");
+  await expect(reply).toContainText("Vegetarian");
+  const quoted = await reply.innerText();
+  expect(await view()).toMatchObject({cart:{rules:{spend:1199,diets:[]}},items:[],orders:[]});
+  await page.reload();
+  await page.getByRole("button",{name:"Fill cart"}).click();
+  await expect(reply).toContainText("fresh preview");
+  const cart = await view();
+  const items: {quantity:number; price:number; restaurant_id:string; jain_friendly:boolean; veg_type:string; allergens:string[]}[] = cart.items;
+  const count = (rows:typeof items) => rows.reduce((n,d) => n+d.quantity,0);
+  expect(count(items)).toBe(4);
+  expect(count(items.filter(d => d.jain_friendly))).toBeGreaterThanOrEqual(2);
+  expect(count(items.filter(d => d.veg_type === "veg"))).toBeGreaterThanOrEqual(2);
+  expect(items.every(d => !d.allergens.includes("peanut"))).toBeTruthy();
+  expect(new Set(items.map(d => d.restaurant_id)).size).toBe(1);
+  expect(cart.total).toBe(items.reduce((n,d) => n+d.price*d.quantity,0));
+  expect(cart.total).toBeLessThan(1200);
+  expect(quoted.replaceAll(",", "")).toContain("₹"+cart.total);
+  expect(cart).toMatchObject({orders:[],pending:null});
+  await send("Dinner for 3", "Replace everything");
+  await send("no", "No changes");
+  expect(await view()).toMatchObject({items,orders:[]});
+});
+
+test("add all only fills the directly approved group basket", async ({page}) => {
+  const {send,view} = await startDosaTest(page,"nonveg");
+  await send("Feed 6 people, 2 are vegetarian, everything under 1500 total", "Vegetarian");
+  await send("add all", "fresh preview");
+  const {items,cart} = await view();
+  const people = (rows: {quantity:number}[]) => rows.reduce((n,d) => n + d.quantity, 0);
+  expect(people(items)).toBe(6);
+  expect(people(items.filter((d:{veg_type:string}) => d.veg_type === "veg"))).toBeGreaterThanOrEqual(2);
+  expect(cart.rules.diets).toEqual([]);
+  await send("Masala dosa for 4 people", "Masala Dosa");
+  await send("add all", "would replace");
+  expect(await view()).toMatchObject({items, cart, orders:[]});
+});
+
+test("changed Jain eligibility invalidates an otherwise affordable group quote", async ({page}) => {
+  const {send,view} = await startDosaTest(page);
+  const message = "Plan lunch for 4 people including 2 Jain under 1500";
+  await send(message, "Jain friendly");
+  const before = await view();
+  const url = new URL(process.env.DATABASE_URL!);
+  expect(url.host).toBe("127.0.0.1:55432");
+  const sql = postgres(url.href);
+  try {
+    const [turn] = await sql`SELECT state FROM genie_turns WHERE request=${message} ORDER BY seq DESC LIMIT 1`;
+    const {id} = turn.state.proposal.portions.find((p:{diet:string}) => p.diet === "jain");
+    try {
+      await sql`UPDATE dishes SET jain_friendly=false WHERE id=${id}`;
+      await send("yes", "group basket changed");
+      expect(await view()).toMatchObject({items:[], cart:before.cart, orders:[]});
+    } finally {
+      await sql`UPDATE dishes SET jain_friendly=true WHERE id=${id}`;
+    }
+  } finally {
+    await sql.end();
+  }
+});
+
+test("group plans respect profile diet, counts and persistent total limits", async ({page}) => {
+  const {send,view} = await startDosaTest(page);
+  await send("Dinner for 3, 2 veg and 2 Jain", "counts exceed");
+  await send("Dinner for 3, 1 non-veg", "No single open");
+  await send("2 logon ke liye khana", "2 logon ke liye");
+  await send("no", "No changes");
+  await send("Plan a meal for 10 within ₹400", "cheapest matching");
+  await send("Dinner for 10 under 5000", "₹400");
+  await expect(page.getByRole("button",{name:"Fill cart"})).toHaveCount(0);
+  expect(await view()).toMatchObject({items:[],orders:[],cart:{rules:{spend:400}}});
+});
+
 test("only complete repeat and replacement commands bypass interpretation", () => {
   for (const text of ["don't replace my cart with D2114", "reorder under 300", "repeat my order without nuts",
     "clear cart", "replace my cart with D2114 and checkout", "cancel my previous order"])
